@@ -11,16 +11,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install pinned Rojo
+      - name: Install pinned Rojo and Lune
         run: |
           mkdir -p tools build
           curl -fsSL https://github.com/rojo-rbx/rojo/releases/download/v7.7.1/rojo-7.7.1-linux-x86_64.zip -o /tmp/rojo.zip
           unzip -o /tmp/rojo.zip -d tools
-          chmod +x tools/rojo
-      - name: Build minimal place
+          curl -fsSL https://github.com/lune-org/lune/releases/download/v0.11.1/lune-0.11.1-linux-x86_64.zip -o /tmp/lune.zip
+          unzip -o /tmp/lune.zip -d tools
+          chmod +x tools/lune tools/rojo
+      - name: Build Guy Playtest
         run: tools/rojo build default.project.json -o build/playtest.rbxl
       - name: Verify build artifact
         run: test -s build/playtest.rbxl
+      - name: Compile scripts and test adventures
+        run: tools/lune run tests/rules.luau
       - uses: actions/upload-artifact@v4
         with:
           name: guy-playtest-build
