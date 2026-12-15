@@ -35,7 +35,8 @@ local function request(verb,value)
     end
     if result=="again" then
         ui.prompt.Text = "ננסה יחד שוב!"
-        audio.play(clip)
+        local retry = levels[state.target].id.."_retry"
+        audio.play(if audio.has(retry) then retry else clip)
         task.delay(1.2,function()
             if state.round==new.round then ui.prompt.Text = "איפה ה"..levels[state.target].word.."?" end
         end)
@@ -83,6 +84,7 @@ local function collection()
                 say(l.id.."_won")
             else
                 ui.footer.Text = "נשחק כדי לפתוח את התיבה"
+                audio.play("locked")
             end
         end)
     end
@@ -108,7 +110,7 @@ draw = function()
                     request("start",i)
                 else
                     ui.footer.Text = "קודם נשחק באות "..levels[i-1].letter
-                    say("locked")
+                    audio.play("locked")
                 end
             end)
             if not open then a.model:ScaleTo(1.35) end
