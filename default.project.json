@@ -1,0 +1,18 @@
+{
+  "name": "guy-roblox",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace"
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService"
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer"
+    }
+  }
+}
