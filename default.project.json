@@ -3,16 +3,22 @@
   "tree": {
     "$className": "DataModel",
     "Workspace": {
-      "$className": "Workspace"
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      }
     },
     "ServerScriptService": {
-      "$className": "ServerScriptService"
+      "$path": "src/server"
     },
     "ReplicatedStorage": {
-      "$className": "ReplicatedStorage"
+      "$path": "src/shared"
     },
     "StarterPlayer": {
-      "$className": "StarterPlayer"
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
     }
   }
 }

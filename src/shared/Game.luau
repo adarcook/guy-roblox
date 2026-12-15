@@ -52,5 +52,3 @@ function Game.step(s, round, verb, value)
     return "ok"
 end
 return Game
-
-

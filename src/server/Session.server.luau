@@ -76,5 +76,3 @@ game:BindToClose(function()
     for p in sessions do task.spawn(leave,p) end
     while next(sessions) do task.wait() end
 end)
-
-

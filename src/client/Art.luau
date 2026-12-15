@@ -1,0 +1,176 @@
+local Art = {}
+local V, at, rot = Vector3.new, CFrame.new, CFrame.Angles
+local cream, ink, gold = "fff0c1","30223c","ffb434"
+local colors = {"ff546f","25d9d0","ae78ff","ffd645"}
+Art.colors = colors
+
+function Art.model(parent,name)
+    local m = Instance.new("Model")
+    m.Name = name
+    m.WorldPivot = at()
+    m.Parent = parent
+    return m
+end
+
+function Art.part(m,color,x,y,z,w,h,d,angle,kind,glow)
+    local p = Instance.new("Part")
+    p.Anchored = true
+    p.CanCollide, p.CanTouch, p.CanQuery = false,false,false
+    p.Shape = kind or Enum.PartType.Block
+    if not kind then
+        local mesh = Instance.new("SpecialMesh")
+        mesh.MeshType = Enum.MeshType.Sphere
+        mesh.Parent = p
+    end
+    p.Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+    p.Color = Color3.fromHex(color)
+    p.Size = V(w,h,d)
+    p.CFrame = at(x,y,z)*(angle or at())
+    p.Parent = m
+    return p
+end
+local ball = Art.part
+local function box(m,c,x,y,z,w,h,d,r,lit)
+    return ball(m,c,x,y,z,w,h,d,r,Enum.PartType.Block,lit)
+end
+local function disc(m,c,x,y,z,w,h,d)
+    local p = box(m,c,x,y,z,w,h,d)
+    Instance.new("CylinderMesh",p)
+    return p
+end
+local function ring(m,x,y,z,r,c)
+    for i=1,24 do
+        local a = i*math.pi/12
+        box(m,c,x+r*math.cos(a),y+r*math.sin(a),z,.32,.28*r,.35,rot(0,0,a),true)
+    end
+end
+
+local function face(m,y,z,spacing)
+    for _, side in {-1,1} do
+        local x = side*spacing
+        ball(m,ink,x,y,z,.32,.44,.25)
+        ball(m,"ffffff",x-.05,y+.09,z+.11,.105,.11,.08)
+        ball(m,"ff9481",x*1.42,y-.24,z-.09,.35,.14,.14)
+    end
+end
+
+local function animal(m,id)
+    local lion, elephant = id=="lion", id=="elephant"
+    local coat = if lion then gold elseif elephant then "96b6ed" else "a85836"
+    ball(m,coat,0,1,0,2.2,2,1.9)
+    ball(m,cream,0,.96,.65,1.4,1.45,.6)
+    for _,s in {-1,1} do
+        ball(m,coat,s*.8,.39,.72,.86,.76,1.1)
+        ball(m,cream,s*.8,.41,1.18,.53,.39,.24)
+        local x = s*(if elephant then 1.55 else 1.23)
+        local size = if elephant then 2.1 else 1.05
+        ball(m,coat,x,3,.1,size,size,.85)
+        ball(m,"ffad98",x,3,.49,size*.73,size*.75,.24)
+    end
+    if lion then
+        for i=1,13 do
+            local a = 2*math.pi*i/13
+            ball(m,if i%2==0 then "dc5924" else "ed7029",1.43*math.cos(a),2.67+1.4*math.sin(a),0,1.28,1.34,1.45)
+        end
+    end
+    ball(m,coat,0,2.65,.34,3.14,2.8,2.42)
+    if id=="monkey" then
+        for _,s in {-1,1} do ball(m,cream,s*.48,2.7,1.19,1.55,1.75,.81) end
+        ball(m,coat,.2,4,.24,.55,.87,.68,rot(0,0,-.6))
+    end
+    face(m,2.88,if id=="monkey" then 1.59 else 1.46,.62)
+    if elephant then
+        for i=0,7 do ball(m,coat,.016*i*i,2.48-.23*i+.0016*i^3,1.52+.11*i,.78-.04*i,.71,.75) end
+    else
+        for _,s in {-1,1} do ball(m,cream,s*.32,2.22,1.51,.93,.74,.51) end
+        ball(m,ink,0,2.47,1.8,.52,.32,.25)
+        ball(m,"fa6977",0,1.9,1.57,.36,.34,.22)
+    end
+end
+
+local function camel(m)
+    local coat = "e29a4e"
+    ball(m,coat,0,1.65,0,3.8,1.78,1.65)
+    ball(m,coat,-.4,2.22,0,1.67,1.55,1.46)
+    ball(m,"d33c69",-.4,2.39,0,2.12,1.34,1.93)
+    for _,s in {-1,1} do
+        for _,t in {-1,1} do
+            ball(m,coat,1.2*s,.86,.49*t,.5,1.7,.52,rot(0,0,s*.16))
+            ball(m,"793d33",1.31*s,.19,.49*t,.68,.38,.56)
+        end
+        ball(m,coat,1.62,4.14,.45*s,.36,.84,.36,rot(.42*s,0,.3))
+    end
+    ball(m,coat,1.52,2.57,0,1,2.78,1.13,rot(0,0,-.36))
+    ball(m,coat,2,3.72,0,1.84,1.56,1.62)
+    ball(m,cream,2.62,3.48,.25,1.38,.91,1.36)
+    ball(m,ink,2.97,3.61,.82,.19,.14,.16)
+    ball(m,ink,2,3.96,.78,.32,.4,.22)
+    ball(m,"ffffff",2.06,4.04,.87,.1,.1,.1)
+    ball(m,"27cccc",1.72,3,0,1.23,.42,1.34)
+end
+
+function Art.item(parent,id,index)
+    local m = Art.model(parent,id)
+    if id=="balloon" then
+        for i=1,8 do
+            box(m,cream,.15*math.sin(i*.78),.17*i,0,.048,.25,.05,rot(0,0,-.51*math.cos(i*.78)))
+        end
+        local c = colors[index or 1]
+        ball(m,c,0,2.97,0,2.94,3.52,2.94)
+        ball(m,c,0,1.2,0,.38,.4,.38)
+        ball(m,"fffafa",-.64,3.81,1.09,.38,.72,.15,rot(0,-.4,-.5))
+        face(m,2.89,1.38,.49)
+    elseif id=="camel" then
+        camel(m)
+    elseif id=="portal" then
+        disc(m,gold,0,.18,0,5,.37,3)
+        ball(m,"6944bc",0,2.65,0,4.87,4.96,.65)
+        ring(m,0,2.65,.26,2.48,colors[index])
+        for i=-2,2 do ball(m,cream,i*.74,4.68-.17*i*i,.67,.19,.19,.19) end
+    elseif id=="chest" then
+        box(m,"a9492c",0,.8,0,3,1.5,2)
+        ball(m,"e77535",0,1.46,0,3.46,1.51,2.36)
+        for _,x in {-1.07,1.07} do box(m,gold,x,.95,0,.29,1.93,2.1) end
+        box(m,gold,0,1.32,1.19,3.18,.24,.21)
+        box(m,cream,0,1.12,1.36,.61,.62,.23,rot(0,0,.785),true)
+    else
+        animal(m,id)
+    end
+    return m
+end
+
+function Art.island(parent,theme)
+    local m = Art.model(parent,theme)
+    local sand = theme=="desert"
+    local top = if sand then "ffd585" elseif theme=="savanna" then "cddc65" else "74dfa3"
+    ball(m,"76528e",0,-5.5,0,31,10,18)
+    disc(m,"bb7393",0,-1.62,0,32,2,19)
+    disc(m,top,0,-.48,0,33,1,20)
+    for _,s in {-1,1} do
+        for i=1,4 do
+            local x,z = s*(8+i*1.67),-6+i*1.6
+            local y = 4+i%3
+            ball(m,top,x,-.7,z,6,1.7,5)
+            ball(m,"895e92",x,-1.8,z,5.8,3.3,4.9)
+            box(m,"9b5442",x,y/2,z,.67,y,.64,rot(0,0,.1*s))
+            for j=1,5 do
+                local a=j*math.pi*.4
+                ball(m,if j%2==0 then "118f81" else "43c783",x+1.26*math.sin(a),y+.3,z+1.26*math.cos(a),
+                    if sand then 1.1 else 3,if theme=="garden" then 3.8 else 1.2,4,rot(.37,a,0))
+            end
+        end
+        for i=1,12 do
+            local x,z = s*(6+i*.56),6.5-i*.28+math.sin(i*3)
+            ball(m,"42b673",x,.19,z,1.2,.87,1.1)
+            ball(m,colors[i%4+1],x,.63,z,.53,.54,.55)
+            ball(m,cream,x,.73,z+.21,.24,.23,.26)
+        end
+        for i=1,3 do
+            local x = s*(5+i)
+            box(m,if i==2 then "8bfafa" else "44c8ed",x,-8,8.3-i*.61,1.09,16,1)
+            ball(m,"caffff",x,0,8.24-i*.61,1.47,.68,1.6)
+        end
+    end
+    return m
+end
+return Art

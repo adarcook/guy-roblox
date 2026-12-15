@@ -16,4 +16,3 @@ function Progress.open(levels, bag, index)
 end
 
 return Progress
-

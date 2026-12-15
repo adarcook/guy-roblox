@@ -6,4 +6,3 @@ return {
     {id="camel", letter="ג", name="גִּימֶל", word="גמל", theme="desert",
         choices={"camel","monkey","balloon"}, action="ride", count=3, hint="נוגעים בכוכבים ורוכבים עם הגמל"},
 }
-
