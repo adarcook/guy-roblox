@@ -25,3 +25,10 @@ jobs:
         with:
           name: guy-playtest-build
           path: build/playtest.rbxl
+      - name: Publish Guy Playtest
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          PLAYTEST_UNIVERSE_ID: '10788254967'
+          PLAYTEST_PLACE_ID: '118015300151543'
+        run: python3 scripts/publish.py build/playtest.rbxl
