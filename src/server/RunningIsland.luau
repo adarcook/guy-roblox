@@ -53,21 +53,23 @@ local function sign(parent, caption, x, z, color, width, y)
 end
 
 local function tree(parent, x, z, scale, color)
-    local trunk = part(parent, "Trunk", "72513d", point(x, 3.3 * scale, z),
-        Vector(6.6, 1.3, 1.3) * scale, true, Enum.PartType.Cylinder, Enum.Material.Wood)
-    trunk.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
-    for i = 0, 4 do
-        local angle = i * math.pi * 2 / 5
-        local base = point(x, 4.5 * scale, z)
-        local tip = point(x + math.cos(angle) * 2.4 * scale, 7.2 * scale, z + math.sin(angle) * 2.4 * scale)
-        local branch = part(parent, "Branch", "72513d", (base + tip) / 2,
-            Vector(.65 * scale, .65 * scale, (tip - base).Magnitude), false, nil, Enum.Material.Wood)
-        branch.CFrame = CFrame.lookAt(branch.Position, tip)
-        part(parent, "Canopy", color, tip + Vector(0, scale, 0),
-            Vector(5.5, 4.6, 5.5) * scale, false, Enum.PartType.Ball, Enum.Material.Grass)
+    -- Creator Store: Fantasy Voxel Trees Pack by silestiarii (118286549704362).
+    local templates = game:GetService("ReplicatedStorage"):WaitForChild("FantasyTrees")
+    local names = {"AncientTree_M", "BlossomTree_M", "CloudTree_M", "CrystalTree_M", "FairyTree_M", "MushroomTree_M"}
+    local name = names[(math.abs(x * 3 + z) % #names) + 1]
+    local tree = templates:FindFirstChild(name):Clone()
+    tree.Name = "FantasyTree"
+    local _, originalSize = tree:GetBoundingBox()
+    tree:ScaleTo(tree:GetScale() * (14 * scale / originalSize.Y))
+    local bounds, size = tree:GetBoundingBox()
+    tree:PivotTo(tree:GetPivot() + (point(x, size.Y / 2, z) - bounds.Position))
+    for _, item in tree:GetDescendants() do
+        if item:IsA("BasePart") then
+            item.Anchored = true
+            item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
+        end
     end
-    part(parent, "Crown", "83b968", point(x, 10 * scale, z),
-        Vector(5.8, 4.4, 5.8) * scale, false, Enum.PartType.Ball, Enum.Material.Grass)
+    tree.Parent = parent
 end
 
 local function prompt(parent, label)

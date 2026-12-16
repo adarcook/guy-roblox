@@ -111,7 +111,18 @@ end
 
 function Art.item(parent,id,index)
     local m = Art.model(parent,id)
-    if id=="balloon" then
+    if id=="lion" then
+        -- Creator Store: Lion Legendary Pet by Mysterious022100 (108443796378108).
+        local asset = game:GetService("ReplicatedStorage"):WaitForChild("Lion"):Clone()
+        asset.Parent = m
+        for _, part in asset:GetDescendants() do
+            if part:IsA("BasePart") then
+                part.Anchored = true
+                part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+            end
+        end
+        asset:PivotTo(at(0, 2.5, 0) * rot(0, math.pi, 0))
+    elseif id=="balloon" then
         for i=1,8 do
             box(m,cream,.15*math.sin(i*.78),.17*i,0,.048,.25,.05,rot(0,0,-.51*math.cos(i*.78)))
         end

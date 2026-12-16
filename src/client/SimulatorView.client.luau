@@ -112,6 +112,16 @@ guardian.Color = Color3.fromHex("7862bc")
 guardian.Anchored, guardian.CanCollide, guardian.CanTouch, guardian.CanQuery = true, false, false, false
 guardian.Position = landmarks:WaitForChild("balloon").Position + Vector3.new(-Config.guardian.offset, 2.7, 0)
 guardian.Parent = world
+guardian.Transparency = 1
+local guardianModel = ReplicatedStorage:WaitForChild("Guardian"):Clone()
+guardianModel:ScaleTo(guardianModel:GetScale() * 5 / guardianModel:GetExtentsSize().Y)
+for _, part in guardianModel:GetDescendants() do
+    if part:IsA("BasePart") then
+        part.Anchored = true
+        part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+    end
+end
+guardianModel.Parent = world
 local face = Instance.new("BillboardGui")
 face.Size, face.StudsOffsetWorldSpace = UDim2.fromOffset(110, 55), Vector3.new(0, 3.4, 0)
 face.AlwaysOnTop, face.MaxDistance = true, 60
@@ -129,8 +139,8 @@ expression.Text, expression.TextScaled = "• ᴗ •", true
 expression.Parent = eyes
 local function guardianVisibility()
     local won = player:GetAttribute("GuyGuardianWon")
-    guardian.Transparency = if won then 1 else 0
-    face.Enabled, eyes.Enabled = not won, not won
+    guardianModel.Parent = if won then nil else world
+    face.Enabled, eyes.Enabled = not won, false
 end
 player:GetAttributeChangedSignal("GuyGuardianWon"):Connect(guardianVisibility)
 guardianVisibility()
@@ -404,6 +414,7 @@ RunService.RenderStepped:Connect(function(dt)
         end
     end
     guardian.Position = guardianHome + Vector3.new(0, .35 * math.sin(now * 4), 0)
+    guardianModel:PivotTo(CFrame.new(guardian.Position) * CFrame.Angles(0, math.pi + .08 * math.sin(now * 2), 0))
     if not follower then return end
     if challenge.Visible then follower.Parent = nil; followPose = nil; return end
     local character = player.Character
