@@ -265,4 +265,32 @@ local restoredUpgrades = Simulator.restore(upgrades)
 assert(restoredUpgrades.lionLevel == 2 and Simulator.coins(restoredUpgrades) == Simulator.coins(upgrades))
 assert(Simulator.merge(upgrades, upgrades).lionLevel == 2)
 assert(Simulator.restore({lionLevel = 5}).lionLevel == 1)
+local poor = Simulator.restore(nil)
+assert(Simulator.upgradeLion(poor) == nil)
+assert(Simulator.answer(poor, "lion", "lion"))
+assert(Simulator.upgradeLion(poor) == nil and poor.lionLevel == 1)
+local beforePurchase = Simulator.coins(upgrades)
+assert(Simulator.reward(upgrades, Config.rewardIds.secretStar))
+beforePurchase = Simulator.coins(upgrades)
+assert(Simulator.upgradeLion(upgrades) == 3)
+assert(Simulator.coins(upgrades) == beforePurchase - Config.lionUpgrades[3].cost)
+assert(Simulator.upgradeLion(upgrades) == nil) -- Cannot buy the same level twice.
+local savedCollected = {}
+for i = 1, #Config.coins do savedCollected[tostring(i)] = true end
+local savedWithProgress = Simulator.restore({collected=savedCollected, words={lion=true}, learning={lion={completed=true}}, lionLevel=2})
+local spentSaved = Simulator.restore(savedWithProgress)
+assert(spentSaved.collected['1'] and spentSaved.words.lion and spentSaved.learning.lion.completed)
+assert(spentSaved.lionLevel == 2 and Simulator.coins(spentSaved) == Simulator.coins(savedWithProgress))
+local maxed = Simulator.restore(nil)
+assert(Simulator.answer(maxed, "lion", "lion"))
+for i = 1, #Config.coins do assert(Simulator.collect(maxed, tostring(i))) end
+assert(Simulator.reward(maxed, Config.rewardIds.secretStar))
+assert(Simulator.reward(maxed, Config.rewardIds.guardianVictory))
+for _ = 1, 20 do assert(Simulator.answer(maxed, "lion", "lion")) end
+local maxCost = 0
+for i = 2, #Config.lionUpgrades do maxCost += Config.lionUpgrades[i].cost end
+assert(Simulator.coins(maxed) >= maxCost)
+for level = 2, #Config.lionUpgrades do assert(Simulator.upgradeLion(maxed) == level) end
+assert(Simulator.upgradeLion(maxed) == nil)
+assert(Simulator.guardianInterval(maxed) < Simulator.guardianInterval(Simulator.restore(nil)))
 print("Passed lion upgrade costs, unlock, battle speed and persistence")

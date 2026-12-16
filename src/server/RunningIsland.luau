@@ -96,12 +96,13 @@ local function starGuide(parent, position)
     anchor.CanCollide, anchor.CanTouch, anchor.CanQuery = false, false, false
     anchor.Parent = parent
     local billboard = Instance.new("BillboardGui")
-    billboard.Size, billboard.StudsOffsetWorldSpace = UDim2.fromOffset(30, 30), Vector(0, 1.4, 0)
+    -- Tiny scaled glyphs rasterize as yellow rectangular marks at gameplay distance.
+    billboard.Size, billboard.StudsOffsetWorldSpace = UDim2.fromOffset(44, 44), Vector(0, 1.4, 0)
     billboard.MaxDistance, billboard.AlwaysOnTop, billboard.Parent = 85, false, anchor
     local glyph = Instance.new("TextLabel")
     glyph.Size, glyph.BackgroundTransparency = UDim2.fromScale(1, 1), 1
     glyph.Text, glyph.TextColor3, glyph.TextStrokeColor3 = "★", Color3.fromHex("ffe79a"), Color3.fromHex("a76527")
-    glyph.TextStrokeTransparency, glyph.TextScaled, glyph.Font = .15, true, Enum.Font.GothamBlack
+    glyph.TextStrokeTransparency, glyph.TextSize, glyph.Font = 1, 38, Enum.Font.GothamBlack
     glyph.Parent = billboard
 end
 

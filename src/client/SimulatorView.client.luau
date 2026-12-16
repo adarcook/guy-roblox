@@ -45,9 +45,73 @@ end
 local speed = label("Speed", UDim2.fromScale(.81, 0), UDim2.new(.29, 0, 0, 44), "284964", 24)
 local coins = label("Coins", UDim2.fromScale(.5, 0), UDim2.new(.29, 0, 0, 44), "80511f", 24)
 local pets = label("Pets", UDim2.fromScale(.19, 0), UDim2.new(.29, 0, 0, 44), "674782", 24)
-local upgrade = label("LionUpgrade", UDim2.new(.5, 0, 1, -82), UDim2.fromOffset(178, 64), "7953a3", 22, true)
-upgrade.AnchorPoint = Vector2.new(.5, 1)
-upgrade.Visible = false
+local panel = Instance.new("Frame")
+panel.Name, panel.AnchorPoint = "HeroEvolutionPanel", Vector2.new(1, 0)
+panel.Position, panel.Size = UDim2.new(1, -14, 0, 92), UDim2.fromOffset(300, 210)
+panel.BackgroundColor3, panel.BackgroundTransparency = Color3.fromHex("fff2cf"), .05
+panel.Visible, panel.Parent = false, root
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 18)
+local stroke = Instance.new("UIStroke", panel)
+stroke.Color, stroke.Thickness = Color3.fromHex("d99b38"), 3
+local function panelText(name, text, position, size, color, fontSize)
+    local item = Instance.new("TextLabel")
+    item.Name, item.Text = name, text
+    item.Position, item.Size = position, size
+    item.BackgroundTransparency, item.TextColor3 = 1, Color3.fromHex(color)
+    item.Font, item.TextScaled = Enum.Font.GothamBold, true
+    item.TextDirection, item.Parent = Enum.TextDirection.RightToLeft, panel
+    local constraint = Instance.new("UITextSizeConstraint", item)
+    constraint.MinTextSize, constraint.MaxTextSize = 11, fontSize
+    return item
+end
+panelText("Title", "האריה שלי", UDim2.fromOffset(7, 3), UDim2.new(1, -14, 0, 29), "533b64", 23)
+local currentView = Instance.new("ViewportFrame")
+currentView.Name, currentView.Position, currentView.Size = "CurrentLion", UDim2.fromOffset(18, 37), UDim2.fromOffset(100, 82)
+currentView.BackgroundColor3, currentView.Parent = Color3.fromHex("f9df9b"), panel
+local nextView = Instance.new("ViewportFrame")
+nextView.Name, nextView.Position, nextView.Size = "NextLion", UDim2.fromOffset(182, 37), UDim2.fromOffset(100, 82)
+nextView.BackgroundColor3, nextView.Parent = Color3.fromHex("e3d3ff"), panel
+for _, view in {currentView, nextView} do Instance.new("UICorner", view).CornerRadius = UDim.new(0, 12) end
+local currentName = panelText("CurrentLevel", "שלב 1", UDim2.fromOffset(10, 112), UDim2.fromOffset(116, 23), "533b64", 16)
+local nextName = panelText("NextLevel", "הבא", UDim2.fromOffset(174, 112), UDim2.fromOffset(116, 23), "533b64", 16)
+local progressBack = Instance.new("Frame")
+progressBack.Name, progressBack.Position, progressBack.Size = "StarProgress", UDim2.fromOffset(18, 139), UDim2.new(1, -36, 0, 12)
+progressBack.BackgroundColor3, progressBack.Parent = Color3.fromHex("decfac"), panel
+Instance.new("UICorner", progressBack).CornerRadius = UDim.new(1, 0)
+local progressFill = Instance.new("Frame")
+progressFill.Name, progressFill.Size = "Fill", UDim2.fromScale(0, 1)
+progressFill.BackgroundColor3, progressFill.Parent = Color3.fromHex("f4bb35"), progressBack
+Instance.new("UICorner", progressFill).CornerRadius = UDim.new(1, 0)
+local upgrade = Instance.new("TextButton")
+upgrade.Name, upgrade.Position, upgrade.Size = "LionUpgrade", UDim2.fromOffset(16, 155), UDim2.new(1, -32, 0, 48)
+upgrade.BackgroundColor3, upgrade.TextColor3 = Color3.fromHex("7953a3"), Color3.fromHex("fff8e5")
+upgrade.Text, upgrade.Font, upgrade.TextScaled = "⭐ שדרוג", Enum.Font.GothamBlack, true
+upgrade.Parent = panel
+Instance.new("UICorner", upgrade).CornerRadius = UDim.new(0, 13)
+local upgradeConstraint = Instance.new("UITextSizeConstraint", upgrade)
+upgradeConstraint.MinTextSize, upgradeConstraint.MaxTextSize = 14, 22
+local upgradeScale = Instance.new("UIScale", upgrade)
+local pulseRunning = false
+local previews = {}
+local previewLevels = {}
+local function preview(view, level)
+    if previewLevels[view] == level then return end
+    local prior = previews[view]
+    if prior then prior:Destroy() end
+    local oldCamera = view:FindFirstChildWhichIsA("Camera")
+    if oldCamera then oldCamera:Destroy() end
+    local worldModel = Instance.new("WorldModel", view)
+    previews[view] = worldModel
+    local model = Art.item(worldModel, "lion", 1)
+    Art.evolveLion(model, level)
+    model:ScaleTo(if level == 2 then 1.14 else 1)
+    model:PivotTo(CFrame.new(0, -1.6, 0))
+    local camera = Instance.new("Camera", view)
+    view.CurrentCamera = camera
+    camera.CFrame = CFrame.lookAt(Vector3.new(0, 2.1, 6.5), Vector3.new(0, 2.1, 0))
+    previewLevels[view] = level
+end
+local availableAnnounced
 local note = label("Tip", UDim2.new(.5, 0, 0, 53), UDim2.new(.83, 0, 0, 47), "284964", 25)
 local replay = label("Replay", UDim2.new(.5, 0, 0, 107), UDim2.new(.42, 0, 0, 48), "674782", 22, true)
 for _, entry in {speed, coins, pets, note, replay} do
@@ -129,6 +193,10 @@ for index in ipairs(Config.coins) do
     local function visibility()
         local collected = player:GetAttribute(attribute) == true
         visual.label.Visible, visual.light.Enabled = not collected, not collected
+        if collected and visual.part.Parent then
+            visual.burst:Emit(14)
+            visual.part.Parent = nil
+        end
     end
     player:GetAttributeChangedSignal(attribute):Connect(visibility)
     visibility()
@@ -144,6 +212,7 @@ giantStar.part:SetAttribute("RewardId", Config.rewardIds.secretStar)
 local function secretVisibility()
     local found = player:GetAttribute("GuyStarReward_" .. Config.rewardIds.secretStar) == true
     giantStar.label.Visible, giantStar.light.Enabled = not found, not found
+    if found then giantStar.part.Parent = nil end
 end
 player:GetAttributeChangedSignal("GuyStarReward_" .. Config.rewardIds.secretStar):Connect(secretVisibility)
 secretVisibility()
@@ -238,9 +307,41 @@ local function stats()
     pets.Text = "🐾 " .. hatched .. "/" .. #Config.eggs
     local level = player:GetAttribute("GuyLionLevel") or 1
     local nextUpgrade = Config.lionUpgrades[level + 1]
-    upgrade.Visible = root.Enabled and player:GetAttribute("GuySolved_lion") == true
-    upgrade.Text = if nextUpgrade then "🦁 ⭐ " .. nextUpgrade.cost .. "  ⬆" else "🦁 ⭐⭐⭐⭐⭐"
-    upgrade.Active = nextUpgrade ~= nil
+    local balance = player:GetAttribute("GuyCoins") or 0
+    local unlocked = player:GetAttribute("GuySolved_lion") == true
+    panel.Visible = root.Enabled and unlocked
+    upgrade.Active = nextUpgrade ~= nil and balance >= nextUpgrade.cost
+    upgrade.AutoButtonColor = upgrade.Active
+    upgrade.Text = if nextUpgrade then (if upgrade.Active then "⭐ שדרוג!  " else "⭐ חסרים " .. (nextUpgrade.cost - balance) .. "  ") .. tostring(nextUpgrade.cost) else "האריה מלכותי!"
+    upgrade.BackgroundColor3 = Color3.fromHex(if upgrade.Active then "e39a28" else "8b8991")
+    if upgrade.Active and not pulseRunning then
+        pulseRunning = true
+        task.spawn(function()
+            local tweenService = game:GetService("TweenService")
+            while upgrade.Active and panel.Visible do
+                tweenService:Create(upgradeScale, TweenInfo.new(.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Scale = 1.08}):Play()
+                task.wait(.5)
+                tweenService:Create(upgradeScale, TweenInfo.new(.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Scale = 1}):Play()
+                task.wait(.5)
+            end
+            upgradeScale.Scale, pulseRunning = 1, false
+        end)
+    end
+    upgradeConstraint.MaxTextSize = if upgrade.Active then 22 else 17
+    local labelNames = {"גור צעיר", "אריה חזק", "אריה משוריין", "אריה קסום", "אריה מלכותי"}
+    currentName.Text = labelNames[level] .. "  ⭐ " .. level
+    nextName.Text = if nextUpgrade then labelNames[level + 1] else "סיימנו!"
+    preview(currentView, level)
+    if nextUpgrade then preview(nextView, level + 1) end
+    local ratio = if nextUpgrade then math.clamp(balance / nextUpgrade.cost, 0, 1) else 1
+    progressFill.Size = UDim2.fromScale(ratio, 1)
+    if unlocked and nextUpgrade and balance >= nextUpgrade.cost and availableAnnounced ~= level then
+        availableAnnounced = level
+        announce("אפשר לחזק את האריה! ⭐", 4)
+        if Audio.has("upgrade_available") then Audio.play("upgrade_available") end
+    elseif not nextUpgrade then
+        nextName.Text = "מלך האריות!"
+    end
     local nextEgg = Config.eggs[hatched + 1]
     eggPrompt.Enabled = nextEgg ~= nil and root.Enabled
     if nextEgg then eggPrompt.ObjectText = nextEgg.cost .. " מטבעות" end
@@ -253,12 +354,13 @@ local function updatePet()
     if pet and root.Enabled then
         follower = Art.item(workspace, pet, 1)
         local level = player:GetAttribute("GuyLionLevel") or 1
-        follower:ScaleTo(if pet == "lion" then .52 + (level - 1) * .055 else .52)
+        if pet == "lion" then Art.evolveLion(follower, level) end
+        follower:ScaleTo(if pet == "lion" then (.52 + (level - 1) * .055) * (if level == 2 then 1.14 else 1) else .52)
         if pet == "lion" and level >= 3 then
             local shine = Instance.new("Highlight")
             shine.Name = "LionUpgradeGlow"
             shine.FillTransparency = .85
-            shine.OutlineColor = if level >= 5 then Color3.fromHex("ffe37a") else Color3.fromHex("ff9b55")
+            shine.OutlineColor = if level >= 5 then Color3.fromHex("ffe37a") elseif level == 4 then Color3.fromHex("b68cff") else Color3.fromHex("ff9b55")
             shine.FillColor = shine.OutlineColor
             shine.Parent = follower
         end
@@ -283,7 +385,7 @@ mode()
 Audio.play("welcome")
 replay.Text, replay.Visible = "🔊", false
 upgrade.Activated:Connect(function()
-    if player:GetAttribute("GuySolved_lion") then
+    if player:GetAttribute("GuySolved_lion") and upgrade.Active then
         ReplicatedStorage:WaitForChild("UpgradeLion"):FireServer()
     end
 end)
@@ -457,7 +559,19 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
     elseif kind == "lionUpgrade" then
         if detail then
             Audio.feedback(true)
-            announce("🦁 ⭐ " .. detail .. "/" .. #Config.lionUpgrades, 3)
+            announce("האריה שלך התחזק! 🦁⭐", 3)
+            rewardCelebration()
+            if Audio.has("lion_upgrade") then Audio.play("lion_upgrade") end
+            local tween = game:GetService("TweenService")
+            upgrade.Rotation = -5
+            tween:Create(upgrade, TweenInfo.new(.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Rotation = 0}):Play()
+            if follower then
+                local highlight = Instance.new("Highlight")
+                highlight.FillColor, highlight.OutlineColor = Color3.fromHex("ffe37a"), Color3.fromHex("fff8d0")
+                highlight.FillTransparency, highlight.OutlineTransparency = .28, 0
+                highlight.Parent = follower
+                game:GetService("Debris"):AddItem(highlight, 1.1)
+            end
         elseif earned == "short" then
             announce("⭐ עוד כוכבים!", 3)
         elseif earned == "locked" then
@@ -466,8 +580,6 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
             announce("🦁 ⭐⭐⭐⭐⭐", 3)
         end
     elseif kind == "coin" then
-        local pickup = coinVisuals[tonumber(detail)]
-        if pickup then pickup.visual.burst:Emit(18) end
         announce("+" .. Config.coinReward .. " ⭐", 1.5)
         if os.clock() >= speechUntil then Audio.feedback(true) end
     elseif kind == "starReward" then

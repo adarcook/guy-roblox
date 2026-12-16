@@ -214,4 +214,42 @@ function Art.island(parent,theme)
     end
     return m
 end
+
+-- Evolution is layered onto the shared lion so previews and the companion
+-- always use the same face, orientation, and base proportions.
+function Art.evolveLion(model, level)
+    local function gem(color, x, y, z, size)
+        local p = ball(model, color, x, y, z, size, size, size, nil, Enum.PartType.Ball, true)
+        p.Name = "LionEvolution"
+    end
+    if level >= 2 then
+        for _, side in {-1, 1} do
+            box(model, "d9a744", side * .82, 1.05, .93, .72, .5, .28).Name = "LionEvolution"
+        end
+    end
+    if level >= 3 then
+        for _, side in {-1, 1} do
+            local armor = box(model, "8291a4", side * .8, 1.1, .9, .86, .82, .38)
+            armor.Name = "LionEvolution"
+            local rearPlate = box(model, "8291a4", side * .8, 1.22, -1.18, .82, .86, .3)
+            rearPlate.Name = "LionEvolution"
+            gem("d9edf5", side * .8, 1.25, 1.13, .2)
+        end
+    end
+    if level >= 4 then
+        ring(model, 0, 2.45, -1.62, 1.78, "a978ff")
+    end
+    if level >= 5 then
+        for i = -1, 1 do
+            local spike = box(model, "ffd447", i * .53, 4.42 + (1 - math.abs(i)) * .28, .57, .35, .86, .34, rot(0, 0, i * -.25))
+            spike.Name = "LionEvolution"
+            local rearSpike = box(model, "ffd447", i * .53, 4.42 + (1 - math.abs(i)) * .28, -.78, .35, .86, .34, rot(0, 0, i * -.25))
+            rearSpike.Name = "LionEvolution"
+        end
+        box(model, "d99c28", 0, 1.1, 1.02, 2.05, .34, .32).Name = "LionEvolution"
+        box(model, "d99c28", 0, 1.1, -1.34, 2.05, .34, .32).Name = "LionEvolution"
+    end
+    return model
+end
+
 return Art
