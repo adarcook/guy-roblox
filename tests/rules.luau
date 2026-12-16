@@ -94,7 +94,12 @@ print("Passed",n,"transitions, replay, isolation, save merge and restore")
 local Simulator = require("../src/shared/Simulator")
 local Config = require("../src/shared/SimulatorConfig")
 local testWorkspace = roblox.Instance.new("Workspace")
-local builder = luau.load(place.ServerScriptService.RunningIsland.Source,{
+-- Lune does not implement Model scaling; Studio covers the imported tree visuals.
+local builderSource, treeReplacements = place.ServerScriptService.RunningIsland.Source:gsub(
+    "local function tree%(.-\nend\n\nlocal function prompt",
+    "local function tree() end\n\nlocal function prompt", 1)
+assert(treeReplacements == 1, "Expected to isolate the Studio-only tree builder")
+local builder = luau.load(builderSource,{
     environment = {
         Vector3=roblox.Vector3, Vector2=roblox.Vector2, CFrame=roblox.CFrame,
         Color3=roblox.Color3, UDim2=roblox.UDim2, Enum=roblox.Enum,
