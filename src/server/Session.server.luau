@@ -137,7 +137,8 @@ task.spawn(function()
                 end
             end
             local bet = island.Words.balloon
-            local arena = bet.Position + Vector3.new(0, 0, Config.guardian.offset)
+            -- Aleph lies west of Bet; put the encounter on the route between them.
+            local arena = bet.Position + Vector3.new(-Config.guardian.offset, 0, 0)
             local nearby = (Vector3.new(position.X, arena.Y, position.Z) - arena).Magnitude <= Config.guardian.radius
                 and math.abs(position.Y - arena.Y) < 8
             local event, hits = Simulator.guardianStep(session.simulator, session.battle, nearby, os.clock())

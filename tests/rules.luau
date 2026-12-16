@@ -98,6 +98,8 @@ local builder = luau.load(place.ServerScriptService.RunningIsland.Source,{
     environment = {
         Vector3=roblox.Vector3, Vector2=roblox.Vector2, CFrame=roblox.CFrame,
         Color3=roblox.Color3, UDim2=roblox.UDim2, Enum=roblox.Enum,
+        ColorSequence=roblox.ColorSequence, NumberSequence=roblox.NumberSequence,
+        NumberRange=roblox.NumberRange,
         Instance=roblox.Instance, workspace=testWorkspace,
     },
 })()

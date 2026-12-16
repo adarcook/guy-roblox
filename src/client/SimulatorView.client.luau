@@ -110,7 +110,7 @@ guardian.Name, guardian.Shape = "Guardian", Enum.PartType.Ball
 guardian.Size = Vector3.new(5, 5, 5)
 guardian.Color = Color3.fromHex("7862bc")
 guardian.Anchored, guardian.CanCollide, guardian.CanTouch, guardian.CanQuery = true, false, false, false
-guardian.Position = landmarks:WaitForChild("balloon").Position + Vector3.new(0, 2.7, Config.guardian.offset)
+guardian.Position = landmarks:WaitForChild("balloon").Position + Vector3.new(-Config.guardian.offset, 2.7, 0)
 guardian.Parent = world
 local face = Instance.new("BillboardGui")
 face.Size, face.StudsOffsetWorldSpace = UDim2.fromOffset(110, 55), Vector3.new(0, 3.4, 0)
@@ -185,6 +185,8 @@ for _, name in {"GuySpeed", "GuyCoins", "GuyEggs"} do
 end
 player:GetAttributeChangedSignal("GuyEggs"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuyRescuedPet"):Connect(updatePet)
+player:GetAttributeChangedSignal("GuySolved_lion"):Connect(updatePet)
+player:GetAttributeChangedSignal("GuyGuardianWon"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuyAdventure"):Connect(mode)
 stats()
 mode()
@@ -206,12 +208,18 @@ arrow.Text, arrow.TextColor3, arrow.TextScaled = "⬇", Color3.fromHex("ffe34a")
 arrow.TextStrokeTransparency = 0
 arrow.Parent = guide
 local function updateGuide()
+    if player:GetAttribute("GuySolved_lion") and not player:GetAttribute("GuyGuardianWon") then
+        guide.Enabled, guide.Adornee = true, guardian
+        return
+    end
     if player:GetAttribute("GuyFoundAnimal") then guide.Enabled = false; return end
     guide.Enabled = true
     guide.Adornee = if not player:GetAttribute("GuyCoin1") then pickups:FindFirstChild("1") else landmarks:FindFirstChild("lion")
 end
 player:GetAttributeChangedSignal("GuyCoin1"):Connect(updateGuide)
 player:GetAttributeChangedSignal("GuyFoundAnimal"):Connect(updateGuide)
+player:GetAttributeChangedSignal("GuySolved_lion"):Connect(updateGuide)
+player:GetAttributeChangedSignal("GuyGuardianWon"):Connect(updateGuide)
 updateGuide()
 
 local challenge = Instance.new("Frame")
