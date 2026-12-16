@@ -15,6 +15,9 @@ lighting.OutdoorAmbient = Color3.fromHex("b1c4db")
 local island, spawn, eggPrompt, gatePrompt = Island.build(Config)
 Island.decorateEnvironment()
 local coinParts, wordParts = island.Coins:GetChildren(), island.Words:GetChildren()
+local firstPickup = Config.coins[1]
+local islandOrigin = island.Coins:FindFirstChild("1").Position
+    - Vector3.new(firstPickup[1], 2.25, firstPickup[2])
 local store = if game.GameId ~= 0 and not RunService:IsStudio()
     then game:GetService("DataStoreService"):GetDataStore("GuyCollection_v1") else nil
 local sessions = {}
@@ -85,6 +88,7 @@ local function join(player)
         if record.completed then player:SetAttribute("GuySolved_" .. id, true) end
     end
     for id in session.simulator.collected do player:SetAttribute("GuyCoin" .. id, true) end
+    for id in session.simulator.rewards do player:SetAttribute("GuyStarReward_" .. id, true) end
     player.RespawnLocation = spawn
     player.CharacterAdded:Connect(function(character)
         local root = character:WaitForChild("HumanoidRootPart")
@@ -116,6 +120,16 @@ local function padContains(pad, position, x, z)
     return math.abs(delta.Y) < 6 and math.abs(delta.X) <= x and math.abs(delta.Z) <= z
 end
 
+local function grantStarReward(player, session, id)
+    if not Simulator.reward(session.simulator, id) then return false end
+    session.version += 1
+    player:SetAttribute("GuyStarReward_" .. id, true)
+    updatePlayer(player, session)
+    task.defer(save, player, session)
+    cue:FireClient(player, "starReward", id, Config.starRewards[id].value)
+    return true
+end
+
 task.spawn(function()
     while task.wait(.12) do
         for player, session in sessions do
@@ -127,8 +141,13 @@ task.spawn(function()
                     session.version += 1
                     player:SetAttribute("GuyCoin" .. part.Name, true)
                     updatePlayer(player, session)
-                    cue:FireClient(player, "coin")
+                    cue:FireClient(player, "coin", part.Name)
                 end
+            end
+            local secretPosition = islandOrigin + Vector3.new(Config.secretStar.position[1], 0, Config.secretStar.position[2])
+            local secretDelta = position - secretPosition
+            if math.abs(secretDelta.Y) < 8 and Vector3.new(secretDelta.X, 0, secretDelta.Z).Magnitude <= Config.secretStar.radius then
+                grantStarReward(player, session, Config.rewardIds.secretStar)
             end
             local visited
             for _, part in ipairs(wordParts) do
@@ -150,7 +169,10 @@ task.spawn(function()
                 end
             elseif event then
                 cue:FireClient(player, "guardianBattle", event, hits)
-                if event == "won" then player:SetAttribute("GuyGuardianWon", true) end
+                if event == "won" then
+                    player:SetAttribute("GuyGuardianWon", true)
+                    grantStarReward(player, session, Config.rewardIds.guardianVictory)
+                end
             end
             if visited == "balloon" and not session.battle.won then
                 session.challenge, session.visited = nil, nil

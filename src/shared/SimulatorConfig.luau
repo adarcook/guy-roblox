@@ -13,6 +13,12 @@ return {
         {pet = "camel", cost = 22, boost = 4},
     },
     guardian = {offset = 16, radius = 13, interval = 1.6, hits = 4},
+    secretStar = {position = {-70, -72}, radius = 8},
+    rewardIds = {secretStar = "secret_giant_star", guardianVictory = "guardian_first_victory"},
+    starRewards = {
+        secret_giant_star = {value = 20},
+        guardian_first_victory = {value = 10},
+    },
     -- First lion is earned by learning Aleph. Upgrade purchases start at level two.
     lionUpgrades = {{cost = 0}, {cost = 20}, {cost = 35}, {cost = 50}, {cost = 70}},
     coinReward = 2,

@@ -90,23 +90,63 @@ for index, level in Levels do
     end
 end
 local coinVisuals = {}
+local function starVisual(name, position, pixels, distance)
+    local carrier = Instance.new("Part")
+    carrier.Name, carrier.Size, carrier.Position = name, Vector3.one, position
+    carrier.Anchored, carrier.Transparency = true, 1
+    carrier.CanCollide, carrier.CanTouch, carrier.CanQuery = false, false, false
+    carrier.Parent = world
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name, billboard.Size = "GoldenStar", UDim2.fromOffset(pixels, pixels)
+    billboard.StudsOffsetWorldSpace = Vector3.new(0, 0, 0)
+    billboard.MaxDistance, billboard.AlwaysOnTop, billboard.Parent = distance, false, carrier
+    local glyph = Instance.new("TextLabel")
+    glyph.Name, glyph.Size, glyph.BackgroundTransparency = "Glyph", UDim2.fromScale(1, 1), 1
+    glyph.Text, glyph.TextColor3 = "★", Color3.fromHex("ffe05b")
+    glyph.TextStrokeColor3, glyph.TextStrokeTransparency = Color3.fromHex("b96326"), .12
+    glyph.TextScaled, glyph.Font = true, Enum.Font.GothamBlack
+    glyph.Parent = billboard
+    local outline = Instance.new("UIStroke")
+    outline.Color, outline.Thickness, outline.Transparency = Color3.fromHex("fff4b6"), 1.5, .08
+    outline.Parent = glyph
+    local light = Instance.new("PointLight")
+    light.Color, light.Brightness, light.Range = Color3.fromHex("ffd65a"), 1.25, 10
+    light.Parent = carrier
+    local burst = Instance.new("ParticleEmitter")
+    burst.Name, burst.Texture, burst.Rate = "StarBurst", "rbxasset://textures/particles/sparkles_main.dds", 0
+    burst.Color = ColorSequence.new(Color3.fromHex("fff0a1"), Color3.fromHex("ffb636"))
+    burst.Lifetime, burst.Speed, burst.SpreadAngle = NumberRange.new(.45, .8), NumberRange.new(4, 8), Vector2.new(180, 180)
+    burst.LightEmission, burst.Size = .8, NumberSequence.new(.34, .04)
+    burst.Parent = carrier
+    return {part = carrier, label = glyph, light = light, burst = burst, base = position}
+end
+
 for index in ipairs(Config.coins) do
     local coin = pickups:WaitForChild(tostring(index))
-    local visual = coin:Clone()
-    visual.Name = "CoinVisual"
-    visual.Material = Enum.Material.Metal
-    visual.Color = Color3.fromHex("ffc83d")
-    visual.CanCollide, visual.CanTouch, visual.CanQuery = false, false, false
-    visual.Parent = world
+    local visual = starVisual("StarPickup", coin.Position, 66, 55)
     coin.LocalTransparencyModifier = 1
     local attribute = "GuyCoin" .. coin.Name
-    table.insert(coinVisuals, {part = visual, position = coin.Position, index = index})
     local function visibility()
-        visual.Transparency = if player:GetAttribute(attribute) then 1 else 0
+        local collected = player:GetAttribute(attribute) == true
+        visual.label.Visible, visual.light.Enabled = not collected, not collected
     end
     player:GetAttributeChangedSignal(attribute):Connect(visibility)
     visibility()
+    table.insert(coinVisuals, {visual = visual, index = index, attribute = attribute})
 end
+
+local firstPickup = Config.coins[1]
+local islandOrigin = pickups:WaitForChild("1").Position - Vector3.new(firstPickup[1], 2.25, firstPickup[2])
+local secretBase = islandOrigin + Vector3.new(Config.secretStar.position[1], 3, Config.secretStar.position[2])
+local giantStar = starVisual("GiantSecretStar", secretBase + Vector3.new(0, 4, 0), 172, 120)
+giantStar.light.Brightness, giantStar.light.Range = 3, 28
+giantStar.part:SetAttribute("RewardId", Config.rewardIds.secretStar)
+local function secretVisibility()
+    local found = player:GetAttribute("GuyStarReward_" .. Config.rewardIds.secretStar) == true
+    giantStar.label.Visible, giantStar.light.Enabled = not found, not found
+end
+player:GetAttributeChangedSignal("GuyStarReward_" .. Config.rewardIds.secretStar):Connect(secretVisibility)
+secretVisibility()
 
 local guardian = Instance.new("Part")
 guardian.Name, guardian.Shape = "Guardian", Enum.PartType.Ball
@@ -159,6 +199,28 @@ local function announce(text, duration)
     task.delay(duration, function()
         if noteVersion == version then note.Visible = false end
     end)
+end
+
+local function rewardCelebration()
+    local tweenService = game:GetService("TweenService")
+    local debris = game:GetService("Debris")
+    for i = 1, 18 do
+        local star = Instance.new("TextLabel")
+        star.Name, star.AnchorPoint = "RewardSparkle", Vector2.new(.5, .5)
+        star.Position, star.Size = UDim2.fromScale(.5, .45), UDim2.fromOffset(math.random(20, 38), math.random(20, 38))
+        star.BackgroundTransparency, star.Text = 1, if i % 3 == 0 then "✦" else "★"
+        star.TextColor3 = if i % 2 == 0 then Color3.fromHex("ffe472") else Color3.fromHex("fff4bc")
+        star.TextScaled, star.Font, star.Parent = true, Enum.Font.GothamBlack, root
+        star.ZIndex = 10
+        local target = UDim2.fromScale(math.random(12, 88) / 100, math.random(10, 82) / 100)
+        tweenService:Create(star, TweenInfo.new(.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = target,
+            Rotation = math.random(-150, 150),
+            TextTransparency = 1,
+            TextStrokeTransparency = 1,
+        }):Play()
+        debris:AddItem(star, 1)
+    end
 end
 local function speak(id)
     local level = byId[id]
@@ -404,7 +466,24 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
             announce("🦁 ⭐⭐⭐⭐⭐", 3)
         end
     elseif kind == "coin" then
-        if os.clock() >= speechUntil then Audio.feedback(false) end
+        local pickup = coinVisuals[tonumber(detail)]
+        if pickup then pickup.visual.burst:Emit(18) end
+        announce("+" .. Config.coinReward .. " ⭐", 1.5)
+        if os.clock() >= speechUntil then Audio.feedback(true) end
+    elseif kind == "starReward" then
+        local rewardName = if detail == Config.rewardIds.secretStar then "כוכב סודי!" else "ניצחון על השומר!"
+        announce(rewardName .. "  ⭐ +" .. tostring(earned), 4)
+        Audio.feedback(true)
+        rewardCelebration()
+        local character = player.Character
+        local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+        if rootPart then
+            giantStar.burst.Parent = rootPart
+            giantStar.burst:Emit(70)
+            task.delay(1, function()
+                if giantStar.burst.Parent == rootPart then giantStar.burst.Parent = giantStar.part end
+            end)
+        end
     elseif kind == "word" then
         announce(byId[detail].letter, 6)
         showChallenge(detail)
@@ -442,10 +521,17 @@ end)
 RunService.RenderStepped:Connect(function(dt)
     local now = os.clock()
     for _, coin in coinVisuals do
-        if coin.part.Transparency < 1 then
-            coin.part.CFrame = CFrame.new(coin.position + Vector3.new(0, .25 * math.sin(now * 2 + coin.index), 0))
-                * CFrame.Angles(0, now * 1.3 + coin.index, 0)
+        local visual = coin.visual
+        if player:GetAttribute(coin.attribute) ~= true then
+            visual.part.CFrame = CFrame.new(visual.base + Vector3.new(0, .2 * math.sin(now * 2.3 + coin.index), 0))
+            visual.label.Rotation = (now * 95 + coin.index * 31) % 360
+            visual.light.Brightness = 1.05 + .45 * math.sin(now * 3 + coin.index)
         end
+    end
+    if giantStar.label.Visible then
+        giantStar.part.CFrame = CFrame.new(giantStar.base + Vector3.new(0, .42 * math.sin(now * 2), 0))
+        giantStar.label.Rotation = (now * 54) % 360
+        giantStar.light.Brightness = 2.2 + .8 * math.sin(now * 2.5)
     end
     guardian.Position = guardianHome + Vector3.new(0, .35 * math.sin(now * 4), 0)
     guardianModel:PivotTo(CFrame.new(guardian.Position) * CFrame.Angles(0, math.pi + .08 * math.sin(now * 2), 0))

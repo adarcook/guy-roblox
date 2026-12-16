@@ -19,6 +19,7 @@ end
 function Simulator.coins(state)
     local balance = 0
     for _ in state.collected do balance += Config.coinReward end
+    for id in state.rewards do balance += Config.starRewards[id].value end
     for _ in state.words do balance += Config.wordReward end
     for _, record in state.learning do if record.completed then balance += Config.learningReward * (1 + record.repeats) end end
     for i = 1, state.eggs do balance -= Config.eggs[i].cost end
@@ -31,6 +32,7 @@ function Simulator.restore(saved)
     local state = {
         training = count(saved.training, Config.maxTraining),
         collected = knownSet(saved.collected, Config.coins),
+        rewards = knownSet(saved.rewards, Config.starRewards),
         words = knownSet(saved.words, Config.words),
         eggs = 0,
         lionLevel = 1,
@@ -64,6 +66,9 @@ end
 function Simulator.merge(old, earned)
     local result = Simulator.restore(old)
     for id in earned.collected do result.collected[id] = true end
+    for id in earned.rewards do
+        if Config.starRewards[id] then result.rewards[id] = true end
+    end
     for id in earned.words do result.words[id] = true end
     for id, record in earned.learning do
         local prior = result.learning[id]
@@ -100,6 +105,13 @@ function Simulator.collect(state, id)
     local index = tonumber(id)
     if not index or tostring(index) ~= id or not Config.coins[index] or state.collected[id] then return false end
     state.collected[id] = true
+    return true
+end
+
+-- Reward IDs are whitelisted and remembered in the same derived balance as pickups.
+function Simulator.reward(state, id)
+    if type(id) ~= "string" or not Config.starRewards[id] or state.rewards[id] then return false end
+    state.rewards[id] = true
     return true
 end
 

@@ -112,6 +112,8 @@ local island, spawn, eggs, gate = builder.build(Config)
 assert(island.Parent == testWorkspace and spawn:IsA("SpawnLocation") and spawn.Neutral)
 assert(island.Scenery.Meadow.CanCollide and spawn.Position.Y > island.Scenery.Meadow.Position.Y)
 assert(#island.Coins:GetChildren() == #Config.coins)
+assert(#island.Scenery.StarTrail:GetChildren() > 0)
+assert(island.Scenery:FindFirstChild("HiddenGrotto"))
 assert(not island:FindFirstChild("Flags"))
 assert(#island.Words:GetChildren() == 3)
 assert(eggs:IsA("ProximityPrompt") and eggs.ClickablePrompt and eggs.MaxActivationDistance > 8)
@@ -145,6 +147,26 @@ for i = 1,#Config.coins do
     reward += Config.coinReward
 end
 assert(Simulator.coins(sim) == reward)
+
+-- New one-time stars join the same derived balance and persist by reward ID.
+assert(Config.starRewards[Config.rewardIds.secretStar].value == 20)
+assert(Config.starRewards[Config.rewardIds.guardianVictory].value == 10)
+local secret = Simulator.restore(nil)
+assert(Simulator.reward(secret, Config.rewardIds.secretStar))
+assert(not Simulator.reward(secret, Config.rewardIds.secretStar))
+assert(not Simulator.reward(secret, "forged_reward"))
+assert(Simulator.coins(secret) == Config.starRewards[Config.rewardIds.secretStar].value)
+local persistedSecret = Simulator.restore(Simulator.merge({}, secret))
+assert(not Simulator.reward(persistedSecret, Config.rewardIds.secretStar))
+assert(Simulator.coins(persistedSecret) == 20)
+local guardianReward = Simulator.restore(nil)
+assert(Simulator.reward(guardianReward, Config.rewardIds.guardianVictory))
+assert(not Simulator.reward(guardianReward, Config.rewardIds.guardianVictory))
+assert(Simulator.coins(Simulator.merge(secret, guardianReward)) == 30)
+assert(Simulator.coins(Simulator.merge(Simulator.merge(secret, guardianReward), guardianReward)) == 30)
+assert(Simulator.coins(Simulator.restore({collected={["1"]=true}})) == Config.coinReward)
+assert(Simulator.coins(Simulator.restore({rewards={["forged_reward"]=true}})) == 0)
+print("Passed one-time star rewards, duplicate rejection, save merge and legacy balance")
 local initialSpeed = Simulator.speed(sim)
 local boosts, spent = 0, 0
 for _, egg in Config.eggs do

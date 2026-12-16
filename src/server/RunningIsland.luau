@@ -89,6 +89,22 @@ local function group(parent, name)
     return folder
 end
 
+local function starGuide(parent, position)
+    local anchor = Instance.new("Part")
+    anchor.Name, anchor.Size, anchor.Position = "TrailStar", Vector(1, 1, 1), position
+    anchor.Anchored, anchor.Transparency = true, 1
+    anchor.CanCollide, anchor.CanTouch, anchor.CanQuery = false, false, false
+    anchor.Parent = parent
+    local billboard = Instance.new("BillboardGui")
+    billboard.Size, billboard.StudsOffsetWorldSpace = UDim2.fromOffset(30, 30), Vector(0, 1.4, 0)
+    billboard.MaxDistance, billboard.AlwaysOnTop, billboard.Parent = 85, false, anchor
+    local glyph = Instance.new("TextLabel")
+    glyph.Size, glyph.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+    glyph.Text, glyph.TextColor3, glyph.TextStrokeColor3 = "★", Color3.fromHex("ffe79a"), Color3.fromHex("a76527")
+    glyph.TextStrokeTransparency, glyph.TextScaled, glyph.Font = .15, true, Enum.Font.GothamBlack
+    glyph.Parent = billboard
+end
+
 function Island.decorateEnvironment()
     -- Natural scenery outside the existing playable area.
     local terrain = workspace.Terrain
@@ -131,6 +147,7 @@ function Island.build(config)
     local map = group(island, "Scenery")
     local coins = group(island, "Coins")
     local words = group(island, "Words")
+    local starTrail = group(map, "StarTrail")
     plate(map, "IslandRock", rock, 0, -6.5, -9, 166, 9, 164).Material = Enum.Material.Slate
     plate(map, "Meadow", grass, 0, -1.1, -9, 168, 2.2, 166).Material = Enum.Material.Grass
     plate(map, "Sea", "4fadc5", 0, -10, -5, 415, 2, 400)
@@ -157,6 +174,11 @@ function Island.build(config)
     for i = 2, #config.coins do
         local a, b = config.coins[i - 1], config.coins[i]
         line(map, point(a[1], .08, a[2]), point(b[1], .08, b[2]), 7, trail)
+        local distance = Vector(a[1] - b[1], 0, a[2] - b[2]).Magnitude
+        for step = 1, math.floor(distance / 10) do
+            local alpha = step / (math.floor(distance / 10) + 1)
+            starGuide(starTrail, point(a[1] + (b[1] - a[1]) * alpha, .15, a[2] + (b[2] - a[2]) * alpha))
+        end
     end
     line(map, point(0, .08, 12), point(0, .08, 6), 8, trail)
     line(map, point(40, .08, -7), point(42, .08, 15), 8, trail)
@@ -169,6 +191,25 @@ function Island.build(config)
     } do
         tree(map, treeSpec[1], treeSpec[2], treeSpec[3], if treeSpec[2] % 2 == 0 then "408e65" else "5ea85b")
     end
+
+    -- A small crystal grotto is tucked between the outer garden trees.
+    local secret = config.secretStar.position
+    local grotto = group(map, "HiddenGrotto")
+    plate(grotto, "GrottoFloor", "625f91", secret[1], .13, secret[2], 13, .26, 12).Material = Enum.Material.Slate
+    for _, side in {-1, 1} do
+        part(grotto, "GrottoPillar", "8177a6", point(secret[1] + side * 5.3, 2.65, secret[2]),
+            Vector(1.8, 5.1, 2.2), false, nil, Enum.Material.Slate)
+        part(grotto, "GrottoCrystal", "bd8aff", point(secret[1] + side * 3.4, 2.25, secret[2] - 3.4),
+            Vector(.9, 3.4, .9), false, Enum.PartType.Wedge, Enum.Material.SmoothPlastic)
+    end
+    for _, side in {-1, 1} do
+        part(grotto, "GrottoArch", "a49ac1", point(secret[1] + side * 3.45, 5.45, secret[2]),
+            Vector(4.1, 1.1, 2.2), false, nil, Enum.Material.Slate)
+        part(grotto, "GrottoTrim", "d7a3ff", point(secret[1] + side * 3.45, 6.05, secret[2]),
+            Vector(3.2, .2, 2.3), false, nil, Enum.Material.SmoothPlastic)
+    end
+    part(grotto, "GrottoGlow", "a66cff", point(secret[1], .3, secret[2]),
+        Vector(.2, 7, 6), false, Enum.PartType.Cylinder, Enum.Material.Neon).CFrame *= CFrame.Angles(0, 0, math.pi / 2)
     plate(map, "Pond", "66c6df", -16, .055, -43, 20, .11, 15)
     for i = 1, 6 do
         local x, z = -25 + 2.5 * i, -45 + 3 * math.sin(i)
