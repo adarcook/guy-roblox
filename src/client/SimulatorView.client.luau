@@ -110,7 +110,7 @@ guardian.Name, guardian.Shape = "Guardian", Enum.PartType.Ball
 guardian.Size = Vector3.new(5, 5, 5)
 guardian.Color = Color3.fromHex("7862bc")
 guardian.Anchored, guardian.CanCollide, guardian.CanTouch, guardian.CanQuery = true, false, false, false
-guardian.Position = landmarks:WaitForChild("balloon").Position + Vector3.new(0, 2.7, 0)
+guardian.Position = landmarks:WaitForChild("balloon").Position + Vector3.new(0, 2.7, Config.guardian.offset)
 guardian.Parent = world
 local face = Instance.new("BillboardGui")
 face.Size, face.StudsOffsetWorldSpace = UDim2.fromOffset(110, 55), Vector3.new(0, 3.4, 0)
@@ -118,7 +118,7 @@ face.AlwaysOnTop, face.MaxDistance = true, 60
 face.Parent = guardian
 local health = Instance.new("TextLabel")
 health.Size, health.BackgroundTransparency = UDim2.fromScale(1, 1), 1
-health.Text, health.TextScaled, health.TextColor3 = "♥ ♥ ♥", true, Color3.fromHex("ff788b")
+health.Text, health.TextScaled, health.TextColor3 = string.rep("♥ ", Config.guardian.hits), true, Color3.fromHex("ff788b")
 health.Parent = face
 local eyes = Instance.new("BillboardGui")
 eyes.Size, eyes.AlwaysOnTop = UDim2.fromOffset(65, 45), true
@@ -135,6 +135,7 @@ end
 player:GetAttributeChangedSignal("GuyGuardianWon"):Connect(guardianVisibility)
 guardianVisibility()
 local attackUntil = 0
+local guardianHome = guardian.Position
 local lastWord, follower, followPose
 local noteVersion = 0
 local speechUntil = 0
@@ -330,13 +331,25 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
         Audio.play("lion_intro")
         guide.Enabled = true
         guide.Adornee = landmarks:FindFirstChild("lion")
-    elseif kind == "guardianHit" then
-        attackUntil = os.clock() + .55
-        health.Text = string.rep("♥ ", 3 - detail)
-        Audio.feedback(false)
-        if detail == 3 then
-            announce("🏆", 3)
-            guide.Enabled = false
+    elseif kind == "guardianGuide" then
+        guide.Enabled, guide.Adornee = true, guardian
+    elseif kind == "guardianBattle" then
+        challenge.Visible = false
+        health.Text = string.rep("♥ ", Config.guardian.hits - earned)
+        attackUntil = os.clock() + 1.1
+        announce(if detail == "won" then "🏆 ✨" else "🦁  ⚔️  " .. health.Text, 2)
+        guide.Enabled = false
+        if detail ~= "start" then
+            Audio.feedback(detail == "won")
+            local burst = Instance.new("ParticleEmitter")
+            burst.Rate = 0
+            burst.Lifetime = NumberRange.new(.3, .65)
+            burst.Speed = NumberRange.new(5, 12)
+            burst.SpreadAngle = Vector2.new(180, 180)
+            burst.Color = ColorSequence.new(Color3.fromHex("ffd66b"))
+            burst.Parent = guardian
+            burst:Emit(if detail == "won" then 60 else 20)
+            game:GetService("Debris"):AddItem(burst, 1)
         end
     elseif kind == "coin" then
         if os.clock() >= speechUntil then Audio.feedback(false) end
@@ -382,6 +395,7 @@ RunService.RenderStepped:Connect(function(dt)
                 * CFrame.Angles(0, now * 1.3 + coin.index, 0)
         end
     end
+    guardian.Position = guardianHome + Vector3.new(0, .35 * math.sin(now * 4), 0)
     if not follower then return end
     if challenge.Visible then follower.Parent = nil; followPose = nil; return end
     local character = player.Character
@@ -396,7 +410,7 @@ RunService.RenderStepped:Connect(function(dt)
         * CFrame.Angles(0, math.pi, 0)
     if now < attackUntil then
         local attackPosition = guardian.Position + Vector3.new(0, -2, 3)
-        target = CFrame.lookAt(attackPosition, guardian.Position)
+        target = CFrame.lookAt(attackPosition, guardian.Position) * CFrame.Angles(0, math.pi, 0)
     end
     followPose = if followPose then followPose:Lerp(target, 1 - math.exp(-dt * 9)) else target
     follower:PivotTo(followPose)
