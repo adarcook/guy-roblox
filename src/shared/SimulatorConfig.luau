@@ -12,6 +12,7 @@ return {
         {pet = "lion", cost = 10, boost = 3},
         {pet = "camel", cost = 22, boost = 4},
     },
+    guardian = {offset = 16, radius = 13, interval = 1.6, hits = 4},
     coinReward = 2,
     wordReward = 3,
     learningReward = 5,
