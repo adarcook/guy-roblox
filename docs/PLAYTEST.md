@@ -1,5 +1,19 @@
 # Guy Playtest
 
+## Recognition display investigation, 16 December 2026
+
+Creator Dashboard lists version 9 as the latest published place. A copy opened from Roblox Studio contained the older recognition camera calculation (`max(size) * 1.7`), not the later local `frameChoice` implementation. The downloaded copy is an inspection artifact, not a new source of truth.
+
+The candidate enlarges the recognition panel and frames visible parts individually with a shared camera. In a local Studio run using the iPad Air 5th Generation landscape simulator, the lion, camel and balloon appeared together without obvious clipping. This was an on-screen inspection, not a pixel measurement; the 80% acceptance criterion and a saved screenshot remain outstanding.
+
+On 16 December at 12:02 Israel time, Studio published the local playtest build as version 11 to the existing private place. Creator Dashboard marks version 11 as published. A subsequently downloaded Studio copy's SimulatorView source matched the local source after line-ending normalization. Guy's physical tablet and a fresh server session remain to be checked.
+
+Rojo built successfully, Lune compiled 15 scripts and passed adventure and simulator regression checks, and Python's 16 tests passed with one skipped. The visual test used a local-only driver to move the avatar to the lion landmark; it is excluded from the production build.
+
+## Local narration test, 16 December 2026
+
+Fifteen reviewed recordings were uploaded, approved by Roblox moderation, mapped in `voice.json`, and granted to the existing private experience. A local Studio smoke run passed the six gameplay phases, including wrong and correct recognition answers, and logged `IsPlaying=true` for the welcome and lion introduction assets. This verifies a client playback state, not audible output. The smoke run preceded the final legacy-scene event mapping change; the subsequent Rojo and Lune builds passed. Actual audio on the device, all narration events, the final Studio build, and the published experience remain to be tested. The published experience was not updated by this test.
+
 [משחק פרטי](https://www.roblox.com/games/118015300151543) · [בדיקות ב־GitHub](https://github.com/adarcook/guy-roblox/actions) · [קריינות](VOICE.md)
 
 ## Published playtest

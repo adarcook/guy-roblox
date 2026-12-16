@@ -4,7 +4,6 @@ local offset = Vector(0, 0, 520)
 local cream, dark = "fff2c7", "25405d"
 local grass, trail, green = "92cb79", "f4cb87", "57ae78"
 local wood, rock = "a26746", "7897ab"
-local flagColors = {"49c8ff", "ff9b53"}
 
 local function point(x, y, z)
     return offset + Vector(x, y, z)
@@ -83,7 +82,6 @@ function Island.build(config)
     local map = group(island, "Scenery")
     local coins = group(island, "Coins")
     local words = group(island, "Words")
-    local flags = group(island, "Flags")
     plate(map, "IslandRock", rock, 0, -6.5, -9, 166, 9, 164)
     plate(map, "Meadow", grass, 0, -1.1, -9, 168, 2.2, 166)
     plate(map, "Sea", "4fadc5", 0, -10, -5, 415, 2, 400)
@@ -123,8 +121,32 @@ function Island.build(config)
         part(map, "LilyPad", "69af70", point(x, .17, z), Vector(1.4, .18, 1.4), false, Enum.PartType.Ball)
     end
 
-    sign(map, "אי הריצה", -1, 10, dark, 10, 8)
-    sign(map, "מסלול אימון", -55, 15, "8d4652", 12, 6.5)
+    -- A distant castle frames the lookout without blocking the existing routes.
+    for _, side in {-1, 1} do
+        local x = side * 19
+        part(map, "CastleTower", "e8d6f5", point(x, 10, -78), Vector(9, 20, 9), false)
+        part(map, "TowerRoof", "a865d0", point(x, 21, -78), Vector(11, 3, 11), false)
+        part(map, "TowerCrown", "704eaa", point(x, 23, -78), Vector(7, 2, 7), false)
+        part(map, "Flagpole", "e6b748", point(x, 27, -78), Vector(.35, 7, .35), false)
+        part(map, "Flag", "f187a8", point(x + 2, 29, -78), Vector(4, 2.5, .25), false)
+        for y = 6, 16, 10 do
+            part(map, "TowerWindow", "70cce1", point(x, y, -73.4), Vector(2, 3, .2), false, nil, Enum.Material.Neon)
+        end
+    end
+    part(map, "CastleWall", "f4e5f2", point(0, 8, -79), Vector(30, 16, 4), false)
+    part(map, "CastleRoof", "ac75ca", point(0, 17, -79), Vector(32, 2, 6), false)
+    part(map, "CastleDoor", "73519e", point(0, 4, -76.8), Vector(8, 8, .3), false)
+    for _, spec in {{-72, 37}, {65, 38}, {-70, -48}, {74, -58}, {-38, -75}, {38, -80}} do
+        part(map, "Hill", "78ba70", point(spec[1], -.5, spec[2]), Vector(18, 7, 15), false, Enum.PartType.Ball)
+    end
+    for _, spec in {{-24, 29}, {25, 15}, {-35, -20}, {31, -53}, {55, -73}, {-66, 45}, {13, 48}, {-20, -62}} do
+        for i = -1, 1 do
+            part(map, "Flower", if i == 0 then "ffd46f" else "f48eb4",
+                point(spec[1] + i * 1.1, .6, spec[2]), Vector(.9, .9, .9), false, Enum.PartType.Ball)
+        end
+    end
+
+    sign(map, "אי הריצה", -12, 10, dark, 8, 6)
     sign(map, "ביצים וחיות", 43, 6, "744484", 12, 7)
     sign(map, "ממלכת האותיות", 0, 62, "674a91", 14, 8)
     sign(map, "מצפור", 0, -83, dark, 9)
@@ -141,14 +163,6 @@ function Island.build(config)
     spawn.CFrame = CFrame.lookAt(spawn.Position, point(0, .43, 0))
     spawn.Parent = island
 
-    for i, pos in config.flags do
-        local x, z = pos[1], pos[2]
-        plate(flags, tostring(i), flagColors[i], x, .2, z, 19, .19, 4.5)
-        for _, side in {-1, 1} do
-            plate(map, "Flagpole", cream, x + side * 10, 3.1, z, .32, 6.2, .32)
-            plate(map, "Flag", flagColors[i], x + side * 8.6, 5.5, z, 2.8, 1.35, .45)
-        end
-    end
     for i, pos in config.coins do
         local coin = part(coins, tostring(i), "ffca49", point(pos[1], 2.25, pos[2]), Vector(.68, 2.5, 2.5),
             false, Enum.PartType.Cylinder, Enum.Material.Neon)

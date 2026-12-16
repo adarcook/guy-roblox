@@ -13,7 +13,7 @@ local lighting = game:GetService("Lighting")
 lighting.ClockTime, lighting.Brightness = 14.25, 2
 lighting.OutdoorAmbient = Color3.fromHex("b1c4db")
 local island, spawn, eggPrompt, gatePrompt = Island.build(Config)
-local coinParts, wordParts, flagParts = island.Coins:GetChildren(), island.Words:GetChildren(), island.Flags:GetChildren()
+local coinParts, wordParts = island.Coins:GetChildren(), island.Words:GetChildren()
 local store = if game.GameId ~= 0 and not RunService:IsStudio()
     then game:GetService("DataStoreService"):GetDataStore("GuyCollection_v1") else nil
 local sessions = {}
@@ -63,7 +63,7 @@ end
 
 local function join(player)
     if sessions[player] then return end
-    local session = {version = 0, saved = 0, flag = 1, adventure = false}
+    local session = {version = 0, saved = 0, adventure = false}
     sessions[player] = session
     local ok, data = false, nil
     if store then
@@ -73,10 +73,14 @@ local function join(player)
     local saved = if ok and type(data) == "table" then data else {}
     session.state = Game.new(Progress.merge(saved, {}))
     session.simulator = Simulator.restore(saved._simulator)
+    player:SetAttribute("GuyRescuedPet", session.simulator.lastPet)
     session.loadFailed = not ok
     session.state.offline = not ok
     player:SetAttribute("GuyAdventure", false)
     player:SetAttribute("GuyFoundAnimal", next(session.simulator.words) ~= nil)
+    for id, record in session.simulator.learning do
+        if record.completed then player:SetAttribute("GuySolved_" .. id, true) end
+    end
     for id in session.simulator.collected do player:SetAttribute("GuyCoin" .. id, true) end
     player.RespawnLocation = spawn
     player.CharacterAdded:Connect(function(character)
@@ -115,17 +119,6 @@ task.spawn(function()
             local root = activeAvatar(player, session)
             if not root then continue end
             local position = root.Position
-            for _, part in ipairs(flagParts) do
-                if padContains(part, position, part.Size.X / 2, part.Size.Z / 2 + .5) then
-                    local nextFlag = Simulator.train(session.simulator, tonumber(part.Name), session.flag)
-                    if nextFlag then
-                        session.flag = nextFlag
-                        session.version += 1
-                        updatePlayer(player, session)
-                        cue:FireClient(player, "train", if session.simulator.training < Config.maxTraining then nextFlag else 0)
-                    end
-                end
-            end
             for _, part in ipairs(coinParts) do
                 if (part.Position - position).Magnitude <= 3.7 and Simulator.collect(session.simulator, part.Name) then
                     session.version += 1
@@ -142,15 +135,10 @@ task.spawn(function()
                 end
             end
             if visited and visited ~= session.visited then
-                local earned = Simulator.discover(session.simulator, visited) ~= nil
-                if earned then
-                    session.version += 1
-                    updatePlayer(player, session)
-                end
                 session.challenge = visited
-                player:SetAttribute("GuyFoundAnimal", true)
-                cue:FireClient(player, "word", visited, earned, not (session.simulator.learning[visited] and session.simulator.learning[visited].completed))
+                cue:FireClient(player, "word", visited)
             end
+            if not visited then session.challenge = nil end
             session.visited = visited
         end
     end
@@ -185,8 +173,20 @@ answer.OnServerEvent:Connect(function(player, id, choice)
     local result = Simulator.answer(session.simulator, id, choice)
     if result == nil then return end
     session.version += 1
-    if result then session.challenge = nil; updatePlayer(player, session) end
-    cue:FireClient(player, "answer", result)
+    local discovered = false
+    if result then
+        discovered = Simulator.discover(session.simulator, id) ~= nil
+        session.challenge = nil
+        player:SetAttribute("GuySolved_" .. id, true)
+        player:SetAttribute("GuyFoundAnimal", true)
+        if id ~= "balloon" then
+            session.simulator.lastPet = id
+            player:SetAttribute("GuyRescuedPet", id)
+        end
+        updatePlayer(player, session)
+        task.defer(save, player, session)
+    end
+    cue:FireClient(player, "answer", result, discovered)
 end)
 answer.Parent = shared
 

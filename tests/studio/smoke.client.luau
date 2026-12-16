@@ -44,7 +44,18 @@ local function verify(phase)
         end
     elseif phase == "word" then
         assert(result and result[1] == "word" and result[2] == "lion")
-        waitFor("Hebrew word text", function() return simulator.Tip.Text:find("אריה", 1, true) end)
+        waitFor("recognition challenge", function() return simulator.Recognition.Visible end)
+        assert(not world.Words.lion:FindFirstChild("SolvedItem"))
+        result = nil
+        shared.RecognitionAnswer:FireServer("lion", "camel")
+        waitFor("wrong answer", function() return result and result[1] == "answer" end)
+        assert(result[2] == false and not p:GetAttribute("GuySolved_lion"))
+        assert(p:GetAttribute("GuyCoins") == 32 and not world.Words.lion:FindFirstChild("SolvedItem"))
+        result = nil
+        shared.RecognitionAnswer:FireServer("lion", "lion")
+        waitFor("correct answer", function() return result and result[1] == "answer" end)
+        assert(result[2] == true)
+        waitFor("revealed animal", function() return world.Words.lion:FindFirstChild("SolvedItem") end)
     elseif phase == "pet" then
         local pet = waitFor("following camel", function() return world:FindFirstChild("camel") end)
         assert((pet:GetPivot().Position - p.Character.HumanoidRootPart.Position).Magnitude < 14)

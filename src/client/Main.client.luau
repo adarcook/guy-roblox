@@ -39,11 +39,10 @@ local function request(verb,value)
         state = new
     elseif result=="again" then
         ui.prompt.Text = "ננסה יחד שוב!"
-        local retry = levels[state.target].id.."_retry"
-        audio.play(if audio.has(retry) then retry else clip)
+        audio.play("retry")
         task.delay(1.2,function()
             if ui.root.Enabled and state.round==new.round then
-                ui.prompt.Text = "איפה ה"..levels[state.target].word.."?"
+                ui.prompt.Text = "מה מתחיל באות "..levels[state.target].letter.."?"
             end
         end)
     elseif result~="busy" then
@@ -87,7 +86,7 @@ local function collection()
             if found then
                 ui.footer.Text = l.letter.." כמו "..l.word
                 sparkle(.5,.52)
-                say(l.id.."_won")
+                say(l.id.."_success")
             else
                 ui.footer.Text = "נשחק כדי לפתוח את התיבה"
                 audio.play("locked")
@@ -108,7 +107,7 @@ draw = function()
     ui.warning.Text = if s.offline then "השמירה לא אושרה" else ""
     if s.phase=="home" then
         scene.island("home",0)
-        heading("ממלכת האותיות","שלום גיא! לאן נטוס?","נוגעים בשער זוהר","home")
+        heading("ממלכת האותיות","שלום גיא! לאן נטוס?","נוגעים בשער זוהר","welcome")
         for i,level in visibleLevels(draw) do
             local open = progress.open(levels,s.bag,i)
             local a = scene.add(if open then "portal" else "chest",(1-(i-1)%3)*6.4,(i-1)%3+1,level.letter,function()
@@ -126,18 +125,18 @@ draw = function()
     elseif s.phase=="find" or s.phase=="review" then
         scene.island(l.theme,s.index)
         local target = levels[s.target]
-        heading(target.letter.."   "..target.name,"איפה ה"..target.word.."?",
-            if s.phase=="review" then "מי זוכר?" else "נוגעים בתמונה",target.id.."_find")
+        heading(target.letter.."   "..target.name,"מה מתחיל באות "..target.letter.."?",
+            if s.phase=="review" then "מי זוכר?" else "נוגעים בתמונה",target.id.."_question")
         for i,id in s.options do
             local a = scene.add(id,(2-i)*6,i,"",function() request("pick",id) end)
             a.caption.Visible = false
         end
     elseif s.phase=="play" then
         scene.island(l.theme,s.index)
-        heading(l.letter.." כמו "..l.word,l.hint,string.rep("★ ",s.steps)..string.rep("☆ ",l.count-s.steps),l.id.."_play")
+        heading(l.letter.." כמו "..l.word,l.hint,string.rep("★ ",s.steps)..string.rep("☆ ",l.count-s.steps),l.id)
         animation = actions[l.action](l,s,function(i) request("touch",i) end)
     else
-        heading("כל הכבוד גיא!",l.letter.." כמו "..l.word,"בוא נגיד יחד "..l.word.."!",l.id.."_won")
+        heading("כל הכבוד גיא!",l.letter.." כמו "..l.word,"בוא נגיד יחד "..l.word.."!",l.id.."_success")
         scene.add(l.id,0,1,l.word,function() audio.play(clip) end)
         sparkle(.5,.48)
         ui.button("שוב",.12,.88,.16,.09,"a34076",function() request("start",s.index) end)

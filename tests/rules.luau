@@ -18,8 +18,11 @@ assert(place.Workspace.FallenPartsDestroyHeight == -50)
 print("Compiled",scripts,"packaged scripts")
 
 local lines = require("@lune/serde").decode("json",fs.readFile("voice.json")).clips
-local expected = {home=true, locked=true, collection=true}
+local expected = {home=true, locked=true, collection=true, welcome=true, retry=true, reward=true}
 for _,level in levels do
+    expected[level.id.."_intro"] = true
+    expected[level.id.."_question"] = true
+    expected[level.id.."_success"] = true
     for _,phase in {"find","play","retry","won"} do
         local key = level.id.."_"..phase
         assert(not expected[key],key)
@@ -102,7 +105,7 @@ local island, spawn, eggs, gate = builder.build(Config)
 assert(island.Parent == testWorkspace and spawn:IsA("SpawnLocation") and spawn.Neutral)
 assert(island.Scenery.Meadow.CanCollide and spawn.Position.Y > island.Scenery.Meadow.Position.Y)
 assert(#island.Coins:GetChildren() == #Config.coins)
-assert(#island.Flags:GetChildren() == #Config.flags)
+assert(not island:FindFirstChild("Flags"))
 assert(#island.Words:GetChildren() == 3)
 assert(eggs:IsA("ProximityPrompt") and eggs.ClickablePrompt and eggs.MaxActivationDistance > 8)
 assert(gate:IsA("ProximityPrompt") and gate.ClickablePrompt and gate.Parent ~= eggs.Parent)
@@ -165,25 +168,37 @@ assert(Simulator.coins(Simulator.restore({})) == 0)
 local distinct = Simulator.restore({collected={["2"]=true}})
 assert(Simulator.coins(distinct) == Config.coinReward and distinct.eggs == 0)
 print("Built the island in Lune with",#island:GetDescendants(),"instances")
-print("Passed simulator initialization, two flags, coin and word rewards, both eggs and speed boosts, rejection, and save/restore")
+print("Passed simulator initialization, legacy speed, coin and word rewards, eggs, rejection, and save/restore")
 
 local learning = Simulator.restore({words={lion=true}})
 assert(Simulator.answer(learning, "lion", "unknown") == nil)
-assert(Simulator.answer(learning, "camel", "camel") == nil)
+assert(Simulator.answer(learning, "invalid", "camel") == nil)
 assert(Simulator.answer(learning, "lion", "camel") == false)
 assert(learning.learning.lion.attempts == 1 and not learning.learning.lion.firstCorrect)
 assert(Simulator.answer(learning, "lion", "lion") == true)
 assert(learning.learning.lion.attempts == 2 and learning.learning.lion.completed)
-assert(Simulator.answer(learning, "lion", "lion") == nil)
-assert(Simulator.coins(learning) == Config.wordReward + Config.learningReward)
+assert(Simulator.answer(learning, "lion", "lion") == true)
+assert(Simulator.coins(learning) == Config.wordReward + 2 * Config.learningReward)
 local restoredLearning = Simulator.restore(Simulator.merge({}, learning))
 assert(restoredLearning.learning.lion.completed and not restoredLearning.learning.lion.firstCorrect)
-assert(restoredLearning.learning.lion.attempts == 2 and Simulator.coins(restoredLearning) == Simulator.coins(learning))
+assert(restoredLearning.learning.lion.attempts == 3 and Simulator.coins(restoredLearning) == Simulator.coins(learning))
 local first = Simulator.restore({words={camel=true}})
 assert(Simulator.answer(first, "camel", "camel") and first.learning.camel.firstCorrect)
+local fresh = Simulator.restore(nil)
+assert(Simulator.answer(fresh, "lion", "camel") == false)
+assert(Simulator.coins(fresh) == 0 and not fresh.words.lion)
+assert(Simulator.answer(fresh, "lion", "lion") == true)
+assert(Simulator.discover(fresh, "lion") == "lion")
+assert(Simulator.coins(fresh) == Config.learningReward + Config.wordReward)
+assert(Simulator.answer(fresh, "lion", "lion") == true and Simulator.discover(fresh, "lion") == nil)
+assert(Simulator.coins(fresh) == 2 * Config.learningReward + Config.wordReward)
 print("Passed recognition validation, retries, rewards and persistence")
 
 local incomplete = Simulator.restore({words={lion=true}, learning={lion={attempts=10, completed=false, firstCorrect=false}}})
 local combined = Simulator.merge(learning, incomplete)
 assert(combined.learning.lion.completed and combined.learning.lion.attempts == 10)
-assert(Simulator.coins(combined) == Config.wordReward + Config.learningReward)
+assert(Simulator.coins(combined) == Config.wordReward + 2 * Config.learningReward)
+
+local petSave = Simulator.restore({lastPet="lion"})
+assert(Simulator.merge({}, petSave).lastPet == "lion")
+assert(Simulator.restore({lastPet="balloon"}).lastPet == nil)

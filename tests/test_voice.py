@@ -65,13 +65,27 @@ class VoiceTests(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 voice.catalog(raw)
         clips = self.data["clips"]
-        self.assertEqual({key: clip["phonemes"] for key, clip in clips.items() if "phonemes" in clip}, APPROVED)
+        self.assertEqual({key: clips[key]["phonemes"] for key in APPROVED}, APPROVED)
+        for key in ("lion_intro", "lion_question", "lion_success"):
+            self.assertIn(clips["alef"]["phonemes"], clips[key]["phonemes"])
+        for key in ("balloon_intro", "balloon_question", "balloon_success"):
+            self.assertIn(clips["bet"]["phonemes"], clips[key]["phonemes"])
+        for key in ("camel_intro", "camel_question", "camel_success"):
+            self.assertIn(clips["gimel"]["phonemes"], clips[key]["phonemes"])
+        for word in ("lion", "balloon", "camel"):
+            self.assertIn(clips[word]["phonemes"], clips[word + "_success"]["phonemes"])
         for key in APPROVED:
             self.assertIsNotNone(voice.current_approval(self.recipe, clips[key]))
         self.assertEqual(clips["bet"]["approval"]["file"], "bet_1.wav")
         self.assertEqual(clips["bet"]["approval"]["wav_sha256"],
                          "7c9c9bebbe1509a7c5e6e834503a964b37776797d78d0748a174789f58f5dd20")
-        self.assertFalse(any("approval" in clip for key, clip in clips.items() if key not in APPROVED))
+        reviewed = {"welcome", "retry", "reward"} | {
+            f"{item}_{event}" for item in ("lion", "balloon", "camel")
+            for event in ("intro", "question", "success")
+        }
+        for key in reviewed:
+            self.assertIsNotNone(voice.current_approval(self.recipe, clips[key]))
+        self.assertFalse(any("approval" in clip for key, clip in clips.items() if key not in APPROVED and key not in reviewed))
         self.assertEqual(self.recipe["speed"], .65)
         self.assertFalse(self.recipe["normalize_text"])
         self.assertEqual(self.recipe["subtype"], "PCM_16")

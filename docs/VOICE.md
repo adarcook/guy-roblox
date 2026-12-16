@@ -1,5 +1,7 @@
 # Hebrew narration
 
+The pinned BlueTTS 2.5 ONNX bundle uses speaker style `libri_male_6209`, derived from the LibriTTS-R train-clean-100 corpus (reader 6209, deckerteach). LibriTTS-R is licensed under CC BY 4.0: https://www.openslr.org/141/ and https://creativecommons.org/licenses/by/4.0/. The recordings here are synthesized outputs, not the original corpus recordings. BlueTTS's code and component weights have distinct licenses; see https://bluetts.com/open-source-text-to-speech and the bundle's LICENSES.md for the applicable conditions and restrictions.
+
 [voice.json](../voice.json) contains the synthesis settings and clip records. Each clip has a stable ID and Hebrew text. Words with a reviewed recording also have explicit phonemes and an approval containing the source filename, the SHA-256 of the exact WAV, and the SHA-256 of its synthesis settings. The reviewed Bet file is `bet_1.wav`. The adventure sentences are pending review.
 
 The cache key includes text, phonemes, the model repository and revision, the style hash, the adapter package version and the synthesis settings. The renderer imports a matching approved WAV from `GuyVoice\pronunciation-test` and reuses it on later runs. Regenerated audio is pending unless it matches the approved content hash. The WAV checks cover mono PCM16, the configured rate, duration, truncation and signal levels. Pronunciation approval comes from listening.

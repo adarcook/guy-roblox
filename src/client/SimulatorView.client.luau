@@ -68,12 +68,10 @@ for index, level in Levels do
     byId[level.id] = level
     local marker = if Config.words[level.id] then landmarks:WaitForChild(level.id) else nil
     if marker then
-        local item = Art.item(marker, level.id, index)
-        item:PivotTo(CFrame.new(marker.Position + Vector3.new(0, .28, 0)))
         local banner = Instance.new("BillboardGui")
-        banner.Size = UDim2.fromOffset(54, 54)
+        banner.Size = UDim2.fromOffset(88, 88)
         banner.StudsOffsetWorldSpace = Vector3.new(0, 5.5, 0)
-        banner.MaxDistance, banner.AlwaysOnTop = 35, true
+        banner.MaxDistance, banner.AlwaysOnTop = 70, true
         banner.Parent = marker
         local letter = Instance.new("TextLabel")
         letter.Size, letter.BackgroundColor3 = UDim2.fromScale(1, 1), Color3.fromHex("674782")
@@ -82,14 +80,26 @@ for index, level in Levels do
         local rounding = Instance.new("UICorner")
         rounding.CornerRadius = UDim.new(.4, 0)
         rounding.Parent = letter
+        local glow = Instance.new("UIStroke")
+        glow.Color, glow.Thickness, glow.Transparency = Color3.fromHex("ffe899"), 4, .2
+        glow.Parent = letter
         letter.Parent = banner
     end
 end
+local coinVisuals = {}
 for index in ipairs(Config.coins) do
     local coin = pickups:WaitForChild(tostring(index))
+    local visual = coin:Clone()
+    visual.Name = "CoinVisual"
+    visual.Material = Enum.Material.Metal
+    visual.Color = Color3.fromHex("ffc83d")
+    visual.CanCollide, visual.CanTouch, visual.CanQuery = false, false, false
+    visual.Parent = world
+    coin.LocalTransparencyModifier = 1
     local attribute = "GuyCoin" .. coin.Name
+    table.insert(coinVisuals, {part = visual, position = coin.Position, index = index})
     local function visibility()
-        coin.LocalTransparencyModifier = if player:GetAttribute(attribute) then 1 else 0
+        visual.Transparency = if player:GetAttribute(attribute) then 1 else 0
     end
     player:GetAttributeChangedSignal(attribute):Connect(visibility)
     visibility()
@@ -111,15 +121,15 @@ local function speak(id)
     lastWord = id
     replay.Visible = Audio.has(id)
     speechUntil = os.clock() + 2.5
-    if Audio.has(id) then Audio.play(id) else Audio.feedback(true) end
+    Audio.play(id)
     return level.letter .. "  •  " .. level.word
 end
 
 local function stats()
-    speed.Text = "מהירות " .. (player:GetAttribute("GuySpeed") or Config.baseSpeed)
-    coins.Text = "מטבעות " .. (player:GetAttribute("GuyCoins") or 0)
+    speed.Text = "⚡ " .. (player:GetAttribute("GuySpeed") or Config.baseSpeed)
+    coins.Text = "★ " .. (player:GetAttribute("GuyCoins") or 0)
     local hatched = player:GetAttribute("GuyEggs") or 0
-    pets.Text = "חיות " .. hatched .. "/" .. #Config.eggs
+    pets.Text = "🐾 " .. hatched .. "/" .. #Config.eggs
     local nextEgg = Config.eggs[hatched + 1]
     eggPrompt.Enabled = nextEgg ~= nil and root.Enabled
     if nextEgg then eggPrompt.ObjectText = nextEgg.cost .. " מטבעות" end
@@ -128,8 +138,9 @@ local function updatePet()
     if follower then follower:Destroy() end
     follower, followPose = nil, nil
     local egg = Config.eggs[player:GetAttribute("GuyEggs") or 0]
-    if egg and root.Enabled then
-        follower = Art.item(workspace, egg.pet, 1)
+    local pet = player:GetAttribute("GuyRescuedPet") or (egg and egg.pet)
+    if pet and root.Enabled then
+        follower = Art.item(workspace, pet, 1)
         follower:ScaleTo(.52)
     end
 end
@@ -142,10 +153,12 @@ for _, name in {"GuySpeed", "GuyCoins", "GuyEggs"} do
     player:GetAttributeChangedSignal(name):Connect(stats)
 end
 player:GetAttributeChangedSignal("GuyEggs"):Connect(updatePet)
+player:GetAttributeChangedSignal("GuyRescuedPet"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuyAdventure"):Connect(mode)
 stats()
 mode()
-replay.Text, replay.Visible = "שמע שוב", false
+Audio.play("welcome")
+replay.Text, replay.Visible = "🔊", false
 replay.Activated:Connect(function()
     if lastWord then announce(speak(lastWord), 3) end
 end)
@@ -171,12 +184,18 @@ player:GetAttributeChangedSignal("GuyFoundAnimal"):Connect(updateGuide)
 updateGuide()
 
 local challenge = Instance.new("Frame")
-challenge.Name, challenge.Size = "Recognition", UDim2.new(.8, 0, 0, 190)
+challenge.Name, challenge.Size = "Recognition", UDim2.fromScale(.9, .55)
 challenge.Position, challenge.AnchorPoint = UDim2.new(.5, 0, .5, 0), Vector2.new(.5, .5)
 challenge.BackgroundColor3, challenge.Visible = Color3.fromHex("493d77"), false
 challenge.Parent = root
+local challengeCorner = Instance.new("UICorner")
+challengeCorner.CornerRadius = UDim.new(0, 20)
+challengeCorner.Parent = challenge
+local challengeStroke = Instance.new("UIStroke")
+challengeStroke.Color, challengeStroke.Thickness = Color3.fromHex("f6d880"), 3
+challengeStroke.Parent = challenge
 local constraint = Instance.new("UISizeConstraint")
-constraint.MaxSize = Vector2.new(520, 190)
+constraint.MaxSize = Vector2.new(720, 320)
 constraint.Parent = challenge
 local heading = Instance.new("TextLabel")
 heading.Size, heading.BackgroundTransparency = UDim2.new(1, -45, 0, 55), 1
@@ -189,27 +208,77 @@ close.Parent = challenge
 close.Activated:Connect(function() challenge.Visible = false end)
 local choices = {}
 local challengeId
+local questionReplay = Instance.new("TextButton")
+questionReplay.Size, questionReplay.Position = UDim2.fromOffset(48, 48), UDim2.fromOffset(0, 0)
+questionReplay.Text, questionReplay.TextScaled = "🔊", true
+questionReplay.Parent = challenge
+questionReplay.Activated:Connect(function()
+    if challenge.Visible and challengeId then Audio.play(challengeId .. "_question") end
+end)
 for i = 1, 3 do
     local button = Instance.new("TextButton")
-    button.Size, button.Position = UDim2.new(1/3, -10, 0, 120), UDim2.new((i-1)/3, 5, 0, 60)
+    button.Size, button.Position = UDim2.new(1/3, -10, 1, -70), UDim2.new((i-1)/3, 5, 0, 60)
     button.BackgroundColor3, button.Text = Color3.fromHex("f9e8c7"), ""
     button.Parent = challenge
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 16)
+    corner.Parent = button
     local view = Instance.new("ViewportFrame")
     view.Size, view.BackgroundTransparency = UDim2.fromScale(1, 1), 1
     view.Parent = button
     local camera = Instance.new("Camera")
+    camera.FieldOfView = 20
     camera.Parent, view.CurrentCamera = view, camera
     local model = Instance.new("WorldModel")
     model.Parent = view
-    choices[i] = {button = button, model = model, camera = camera}
+    choices[i] = {button = button, view = view, model = model, camera = camera}
     button.Activated:Connect(function()
         if challenge.Visible and choices[i].id and challengeId then
             ReplicatedStorage:WaitForChild("RecognitionAnswer"):FireServer(challengeId, choices[i].id)
         end
     end)
 end
+local function frameChoice(choice)
+    local item = choice.model:FindFirstChildWhichIsA("Model")
+    local width, height = choice.view.AbsoluteSize.X, choice.view.AbsoluteSize.Y
+    if not item or width < 1 or height < 1 then return end
+    -- Frame the visible parts separately, so empty corners of the model's
+    -- combined bounding box do not unnecessarily push the camera back.
+    local points = {}
+    local minimum, maximum = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+    for _, part in item:GetDescendants() do
+        if part:IsA("BasePart") and part.Transparency < 1 then
+            for _, x in {-1, 1} do
+                for _, y in {-1, 1} do
+                    for _, z in {-1, 1} do
+                        local point = part.CFrame:PointToWorldSpace(Vector3.new(x * part.Size.X, y * part.Size.Y, z * part.Size.Z) / 2)
+                        table.insert(points, point)
+                        minimum = minimum:Min(point)
+                        maximum = maximum:Max(point)
+                    end
+                end
+            end
+        end
+    end
+    if #points == 0 then return end
+    local center = (minimum + maximum) / 2
+    local vertical = math.tan(math.rad(choice.camera.FieldOfView) / 2) * .94
+    local horizontal = vertical * width / height
+    local distance = 0
+    for _, point in points do
+        local offset = point - center
+        distance = math.max(distance, offset.Z + math.abs(offset.X) / horizontal, offset.Z + math.abs(offset.Y) / vertical)
+    end
+    choice.camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0, distance), center)
+end
+for _, choice in choices do
+    choice.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() frameChoice(choice) end)
+end
+local celebration
 local function showChallenge(id)
+    if celebration then celebration:Destroy(); celebration = nil end
     challengeId = id
+    replay.Visible = false
     local order = {"lion", "balloon", "camel"}
     for i = #order, 2, -1 do local j = math.random(i); order[i], order[j] = order[j], order[i] end
     heading.Text = byId[id].letter .. "  ❔"
@@ -218,9 +287,7 @@ local function showChallenge(id)
         choice.id = order[i]
         local item = Art.item(choice.model, choice.id, i)
         item:PivotTo(CFrame.new())
-        local center, size = item:GetBoundingBox()
-        local distance = math.max(size.X, size.Y, size.Z) * 1.7
-        choice.camera.CFrame = CFrame.lookAt(center.Position + Vector3.new(distance, distance * .5, distance), center.Position)
+        frameChoice(choice)
     end
     challenge.Visible = true
 end
@@ -230,17 +297,32 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
     if not root.Enabled then return end
     if kind == "coin" then
         if os.clock() >= speechUntil then Audio.feedback(false) end
-    elseif kind == "train" then
-        Audio.feedback(false)
-        local next = if detail == 1 then "לדגל הכחול!" elseif detail == 2 then "לדגל הכתום!" else "הגעת לשיא המהירות!"
-        announce("+1 מהירות   •   " .. next, 3)
     elseif kind == "word" then
-        local word = speak(detail)
-        announce(if earned then word .. "   +" .. Config.wordReward else word, 6)
-        if eligible then showChallenge(detail) end
+        announce(byId[detail].letter, 6)
+        showChallenge(detail)
+        Audio.sequence({detail .. "_intro", detail .. "_question"})
     elseif kind == "answer" then
         Audio.feedback(detail)
-        if detail then challenge.Visible = false; announce("⭐ +" .. Config.learningReward, 4) else heading.Text = byId[challengeId].letter .. "  ♡" end
+        if detail then
+            challenge.Visible = false
+            Audio.sequence({challengeId .. "_success", "reward"})
+            announce("⭐ +" .. (Config.learningReward + (if earned then Config.wordReward else 0)), 4)
+            local marker = landmarks:FindFirstChild(challengeId)
+            if marker then
+                if celebration then celebration:Destroy() end
+                local item = Art.item(world, challengeId, 1)
+                celebration = item
+                local sparkle = Instance.new("Sparkles")
+                sparkle.SparkleColor = Color3.fromHex("ffe380")
+                local anchor = item:FindFirstChildWhichIsA("BasePart", true)
+                if anchor then sparkle.Parent = anchor else sparkle:Destroy() end
+                item:PivotTo(CFrame.new(marker.Position + Vector3.new(0, .28, 0)))
+                game:GetService("Debris"):AddItem(item, 3)
+            end
+        else
+            Audio.play("retry")
+            heading.Text = byId[challengeId].letter .. "  ♡"
+        end
     elseif kind == "pet" then
         announce("חבר חדש!   " .. speak(detail), 4)
     elseif os.clock() >= eggHintAt then
@@ -250,7 +332,15 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
 end)
 
 RunService.RenderStepped:Connect(function(dt)
+    local now = os.clock()
+    for _, coin in coinVisuals do
+        if coin.part.Transparency < 1 then
+            coin.part.CFrame = CFrame.new(coin.position + Vector3.new(0, .25 * math.sin(now * 2 + coin.index), 0))
+                * CFrame.Angles(0, now * 1.3 + coin.index, 0)
+        end
+    end
     if not follower then return end
+    if challenge.Visible then follower.Parent = nil; followPose = nil; return end
     local character = player.Character
     local torso = character and character:FindFirstChild("HumanoidRootPart")
     if not torso or torso.Position.Y < -5 then

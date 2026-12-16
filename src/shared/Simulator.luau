@@ -20,7 +20,7 @@ function Simulator.coins(state)
     local balance = 0
     for _ in state.collected do balance += Config.coinReward end
     for _ in state.words do balance += Config.wordReward end
-    for _, record in state.learning do if record.completed then balance += Config.learningReward end end
+    for _, record in state.learning do if record.completed then balance += Config.learningReward * (1 + record.repeats) end end
     for i = 1, state.eggs do balance -= Config.eggs[i].cost end
     return balance
 end
@@ -33,12 +33,13 @@ function Simulator.restore(saved)
         words = knownSet(saved.words, Config.words),
         eggs = 0,
         learning = {},
+        lastPet = if saved.lastPet == "lion" or saved.lastPet == "camel" then saved.lastPet else nil,
     }
     if type(saved.learning) == "table" then
         for id in Config.words do
             local record = saved.learning[id]
             if type(record) == "table" then
-                state.learning[id] = {attempts = count(record.attempts, 10000), firstCorrect = record.firstCorrect == true, completed = record.completed == true}
+                state.learning[id] = {attempts = count(record.attempts, 10000), firstCorrect = record.firstCorrect == true, completed = record.completed == true, repeats = count(record.repeats, 1000000)}
             end
         end
     end
@@ -62,9 +63,11 @@ function Simulator.merge(old, earned)
         else
             prior.attempts = math.max(prior.attempts, record.attempts)
             prior.completed = prior.completed or record.completed
+            prior.repeats = math.max(prior.repeats, record.repeats)
             prior.firstCorrect = prior.firstCorrect and record.firstCorrect
         end
     end
+    result.lastPet = earned.lastPet or result.lastPet
     result.training = math.max(result.training, earned.training)
     result.eggs = math.max(result.eggs, earned.eggs)
     return result
@@ -97,17 +100,19 @@ function Simulator.discover(state, id)
 end
 
 function Simulator.answer(state, id, choice)
-    if type(id) ~= "string" or not Config.words[id] or not state.words[id] or type(choice) ~= "string" or not Config.words[choice] then return nil end
+    if type(id) ~= "string" or not Config.words[id] or type(choice) ~= "string" or not Config.words[choice] then return nil end
     local record = state.learning[id]
-    if record and record.completed then return nil end
     if not record then
-        record = {attempts = 0, firstCorrect = false, completed = false}
+        record = {attempts = 0, firstCorrect = false, completed = false, repeats = 0}
         state.learning[id] = record
     end
     record.attempts = math.min(record.attempts + 1, 10000)
     local correct = choice == id
     if record.attempts == 1 then record.firstCorrect = correct end
-    if correct then record.completed = true end
+    if correct then
+        if record.completed then record.repeats = math.min(record.repeats + 1, 1000000) end
+        record.completed = true
+    end
     return correct
 end
 

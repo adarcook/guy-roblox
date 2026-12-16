@@ -19,6 +19,126 @@
     "subtype": "PCM_16"
   },
   "clips": {
+    "welcome": {
+      "text": "שלום גיא! בוא נמצא אותיות ונאסוף מטבעות!",
+      "phonemes": "ʃalˈom ɡaj! bo nimtsˈa otijˈot veneʔesˈof matbeʔˈot!",
+      "approval": {
+        "file": "welcome.wav",
+        "wav_sha256": "49c3377ba1ded592a1ad5c70c31fe6e5cd2f1e1c459347de54aecad298847415",
+        "recipe_sha256": "864e2fdad0b23f95e50ade7fb9cd4c93a78ebe8e1919dcd10588429dde0cf622",
+        "asset_id": "130497149116375"
+      }
+    },
+    "lion_intro": {
+      "text": "זאת האות אָלֶף!",
+      "phonemes": "zot haʔˈot ʔˈalef!",
+      "approval": {
+        "file": "lion_intro.wav",
+        "wav_sha256": "543eb4b3c06f4158549f3379afa0433b1c7e341393accd6879295a2e29e0c020",
+        "recipe_sha256": "cb3a4ca450dc6a1b1244eb70b4231046e99f93380d687e671bcd4d17726a3c24",
+        "asset_id": "72000908410881"
+      }
+    },
+    "balloon_intro": {
+      "text": "זאת האות בֵּית!",
+      "phonemes": "zot haʔˈot bˈet!",
+      "approval": {
+        "file": "balloon_intro.wav",
+        "wav_sha256": "dcddb2885865428bd15088619caa5aa4ed862141b4f57022d42558cccdaa21de",
+        "recipe_sha256": "59f9a087913ebb9c2d9be0fcebf263a0055cb5d2961a8d09e32d75526b039573",
+        "asset_id": "121820422593003"
+      }
+    },
+    "camel_intro": {
+      "text": "זאת האות גִּימֶל!",
+      "phonemes": "zot haʔˈot ɡˈimel!",
+      "approval": {
+        "file": "camel_intro.wav",
+        "wav_sha256": "9e625d30508da0b2d508b01fa8874f807c175451d651907920547f0e9a3f0783",
+        "recipe_sha256": "5c8e4d811de77fbc92f1b9bc60ea66ebbd4192e6ea7cc84ec95f00ef29025709",
+        "asset_id": "97472427966280"
+      }
+    },
+    "lion_question": {
+      "text": "מה מתחיל באות אָלֶף?",
+      "phonemes": "ma matxˈil beʔˈot ʔˈalef?",
+      "approval": {
+        "file": "lion_question.wav",
+        "wav_sha256": "c0fbc12d4fae0ec054ea4ce16cf2206b0650ef6b48a1432f1764c7f3bc0c3292",
+        "recipe_sha256": "45d9fe177510394fcf3e4947a387ab8c44eb7719791f481156e6626919fa74b7",
+        "asset_id": "138021214092327"
+      }
+    },
+    "balloon_question": {
+      "text": "מה מתחיל באות בֵּית?",
+      "phonemes": "ma matxˈil beʔˈot bˈet?",
+      "approval": {
+        "file": "balloon_question.wav",
+        "wav_sha256": "677dd0130462d654b994c75cc2e310873236da51541c2cb45c8590eb34169589",
+        "recipe_sha256": "3b03306b19e73b2496c403a7bc06a8c923fe073c7766ba2b071415b08ca5c9b8",
+        "asset_id": "139535294990515"
+      }
+    },
+    "camel_question": {
+      "text": "מה מתחיל באות גִּימֶל?",
+      "phonemes": "ma matxˈil beʔˈot ɡˈimel?",
+      "approval": {
+        "file": "camel_question.wav",
+        "wav_sha256": "d93cc09d0a218e07ab3f41297f4b008e18dbdcbcd471cfac2f1c3b0310073938",
+        "recipe_sha256": "a3fa04c0ee5ac6112e9d10ee56bdacaa62c70c487c1f368cd319093cca26cae2",
+        "asset_id": "121509871959523"
+      }
+    },
+    "retry": {
+      "text": "כמעט! בוא ננסה שוב!",
+      "phonemes": "kimʔˈat! bo nenasˈe ʃuv!",
+      "approval": {
+        "file": "retry.wav",
+        "wav_sha256": "c2c6d66dbffb02845e07d87fdefe10548ea903cba09a7193657526c2b21e0c63",
+        "recipe_sha256": "762341a7ff492dd01ac216731f94b4b1baad2d5a7aead57eb01070eefeee55e2",
+        "asset_id": "121591594282778"
+      }
+    },
+    "reward": {
+      "text": "איזה יופי! קיבלת מטבעות!",
+      "phonemes": "ˈeze jˈofi! kibˈalta matbeʔˈot!",
+      "approval": {
+        "file": "reward.wav",
+        "wav_sha256": "f2be3ae31772d2839b84142eace66a344a2bdd4573cc7fb8f13a6a7affd7595a",
+        "recipe_sha256": "b55321a081fdf1c66f226046f33aab90a95c31a470bf5da42e1700759499ab7a",
+        "asset_id": "77064577535399"
+      }
+    },
+    "lion_success": {
+      "text": "כל הכבוד גיא! אריה מתחיל באות אָלֶף!",
+      "phonemes": "kol hakavˈod ɡaj! ʔaʁjˈe matxˈil beʔˈot ʔˈalef!",
+      "approval": {
+        "file": "lion_success.wav",
+        "wav_sha256": "54794957a5b5f47c23b87b6786b672f86c771061d7aefd7cda6e63a4390366ac",
+        "recipe_sha256": "36a3d8831bff6208e68b1bcd0bba904ffe5fb482b8d453343a6143c2c71735c0",
+        "asset_id": "99757356980468"
+      }
+    },
+    "balloon_success": {
+      "text": "כל הכבוד גיא! בלון מתחיל באות בֵּית!",
+      "phonemes": "kol hakavˈod ɡaj! balˈon matxˈil beʔˈot bˈet!",
+      "approval": {
+        "file": "balloon_success.wav",
+        "wav_sha256": "b9b52391673e43dc4aa98cbfc2c1b6b3ee339b888ba3ef04fe5ef15ddeac858f",
+        "recipe_sha256": "0495c298336d35dada4e7c8cedd8df3dedc1a7c8f57aac387886a66f7b7568df",
+        "asset_id": "132473030829273"
+      }
+    },
+    "camel_success": {
+      "text": "כל הכבוד גיא! גמל מתחיל באות גִּימֶל!",
+      "phonemes": "kol hakavˈod ɡaj! ɡamˈal matxˈil beʔˈot ɡˈimel!",
+      "approval": {
+        "file": "camel_success.wav",
+        "wav_sha256": "e359401e080ba70d2eb98a1a6ef2391492779e3912648e3894cd1f947f265f39",
+        "recipe_sha256": "abc360ea55b2b28fef6588858b22b6e97a5fa27dcb519c8afc6a2c181c787f97",
+        "asset_id": "105455483884238"
+      }
+    },
     "home": {
       "text": "שלום גיא! ברוך הבא לממלכת האותיות. בוא ניגע בשער זוהר!"
     },
@@ -97,7 +217,8 @@
       "approval": {
         "file": "lion.wav",
         "wav_sha256": "efa8b0ba1de5904a44fc910b4f73eaf1c54ad40101fbc6266426cb6b1014e08b",
-        "recipe_sha256": "f85f7fb8cc920519b61ebafc542b66f8826d7081af260d386585e4c7f12cb34e"
+        "recipe_sha256": "f85f7fb8cc920519b61ebafc542b66f8826d7081af260d386585e4c7f12cb34e",
+        "asset_id": "98382808284128"
       }
     },
     "sun": {
@@ -124,7 +245,8 @@
       "approval": {
         "file": "balloon.wav",
         "wav_sha256": "34a75ee72e5394b660484c4a6981e19039eb651bace8aeaa6079dbb54531e6ec",
-        "recipe_sha256": "2768a06211720f91d3cc9efb5518cf8e29750fee4b2767fea02ab734d02fcb13"
+        "recipe_sha256": "2768a06211720f91d3cc9efb5518cf8e29750fee4b2767fea02ab734d02fcb13",
+        "asset_id": "129566898901379"
       }
     },
     "house": {
@@ -142,7 +264,8 @@
       "approval": {
         "file": "camel.wav",
         "wav_sha256": "6e0b5d6a21a3f7fa553012195f74d6b788be8fa417542d9659aa53b7094f3354",
-        "recipe_sha256": "290ce6691a8b40ce6aa7b2baaf9e4cc4d036e1e3dab73dad99b2f0c3f5987b0d"
+        "recipe_sha256": "290ce6691a8b40ce6aa7b2baaf9e4cc4d036e1e3dab73dad99b2f0c3f5987b0d",
+        "asset_id": "119670827371348"
       }
     },
     "guitar": {
