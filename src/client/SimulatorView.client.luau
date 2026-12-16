@@ -45,6 +45,9 @@ end
 local speed = label("Speed", UDim2.fromScale(.81, 0), UDim2.new(.29, 0, 0, 44), "284964", 24)
 local coins = label("Coins", UDim2.fromScale(.5, 0), UDim2.new(.29, 0, 0, 44), "80511f", 24)
 local pets = label("Pets", UDim2.fromScale(.19, 0), UDim2.new(.29, 0, 0, 44), "674782", 24)
+local upgrade = label("LionUpgrade", UDim2.new(.5, 0, 1, -82), UDim2.fromOffset(178, 64), "7953a3", 22, true)
+upgrade.AnchorPoint = Vector2.new(.5, 1)
+upgrade.Visible = false
 local note = label("Tip", UDim2.new(.5, 0, 0, 53), UDim2.new(.83, 0, 0, 47), "284964", 25)
 local replay = label("Replay", UDim2.new(.5, 0, 0, 107), UDim2.new(.42, 0, 0, 48), "674782", 22, true)
 for _, entry in {speed, coins, pets, note, replay} do
@@ -171,6 +174,11 @@ local function stats()
     coins.Text = "★ " .. (player:GetAttribute("GuyCoins") or 0)
     local hatched = player:GetAttribute("GuyEggs") or 0
     pets.Text = "🐾 " .. hatched .. "/" .. #Config.eggs
+    local level = player:GetAttribute("GuyLionLevel") or 1
+    local nextUpgrade = Config.lionUpgrades[level + 1]
+    upgrade.Visible = root.Enabled and player:GetAttribute("GuySolved_lion") == true
+    upgrade.Text = if nextUpgrade then "🦁 ⭐ " .. nextUpgrade.cost .. "  ⬆" else "🦁 ⭐⭐⭐⭐⭐"
+    upgrade.Active = nextUpgrade ~= nil
     local nextEgg = Config.eggs[hatched + 1]
     eggPrompt.Enabled = nextEgg ~= nil and root.Enabled
     if nextEgg then eggPrompt.ObjectText = nextEgg.cost .. " מטבעות" end
@@ -182,7 +190,16 @@ local function updatePet()
     local pet = if player:GetAttribute("GuySolved_lion") and not player:GetAttribute("GuyGuardianWon") then "lion" else player:GetAttribute("GuyRescuedPet") or (egg and egg.pet)
     if pet and root.Enabled then
         follower = Art.item(workspace, pet, 1)
-        follower:ScaleTo(.52)
+        local level = player:GetAttribute("GuyLionLevel") or 1
+        follower:ScaleTo(if pet == "lion" then .52 + (level - 1) * .055 else .52)
+        if pet == "lion" and level >= 3 then
+            local shine = Instance.new("Highlight")
+            shine.Name = "LionUpgradeGlow"
+            shine.FillTransparency = .85
+            shine.OutlineColor = if level >= 5 then Color3.fromHex("ffe37a") else Color3.fromHex("ff9b55")
+            shine.FillColor = shine.OutlineColor
+            shine.Parent = follower
+        end
     end
 end
 local function mode()
@@ -190,10 +207,11 @@ local function mode()
     updatePet()
     if root.Enabled then announce("רצים בעקבות המטבעות!", 4) end
 end
-for _, name in {"GuySpeed", "GuyCoins", "GuyEggs"} do
+for _, name in {"GuySpeed", "GuyCoins", "GuyEggs", "GuyLionLevel", "GuySolved_lion"} do
     player:GetAttributeChangedSignal(name):Connect(stats)
 end
 player:GetAttributeChangedSignal("GuyEggs"):Connect(updatePet)
+player:GetAttributeChangedSignal("GuyLionLevel"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuyRescuedPet"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuySolved_lion"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuyGuardianWon"):Connect(updatePet)
@@ -202,6 +220,11 @@ stats()
 mode()
 Audio.play("welcome")
 replay.Text, replay.Visible = "🔊", false
+upgrade.Activated:Connect(function()
+    if player:GetAttribute("GuySolved_lion") then
+        ReplicatedStorage:WaitForChild("UpgradeLion"):FireServer()
+    end
+end)
 replay.Activated:Connect(function()
     if lastWord then announce(speak(lastWord), 3) end
 end)
@@ -368,6 +391,17 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
             burst.Parent = guardian
             burst:Emit(if detail == "won" then 60 else 20)
             game:GetService("Debris"):AddItem(burst, 1)
+        end
+    elseif kind == "lionUpgrade" then
+        if detail then
+            Audio.feedback(true)
+            announce("🦁 ⭐ " .. detail .. "/" .. #Config.lionUpgrades, 3)
+        elseif earned == "short" then
+            announce("⭐ עוד כוכבים!", 3)
+        elseif earned == "locked" then
+            announce("🦁  ←  א", 3)
+        else
+            announce("🦁 ⭐⭐⭐⭐⭐", 3)
         end
     elseif kind == "coin" then
         if os.clock() >= speechUntil then Audio.feedback(false) end

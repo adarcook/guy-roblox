@@ -53,6 +53,7 @@ local function updatePlayer(player, session)
     player:SetAttribute("GuySpeed", speed)
     player:SetAttribute("GuyCoins", Simulator.coins(state))
     player:SetAttribute("GuyEggs", state.eggs)
+    player:SetAttribute("GuyLionLevel", state.lionLevel)
 end
 
 local function setAdventure(player, session, active)
@@ -164,6 +165,23 @@ task.spawn(function()
         end
     end
 end)
+
+-- Upgrade purchases use the existing authoritative state and save path.
+local upgradeLion = Instance.new("RemoteEvent")
+upgradeLion.Name = "UpgradeLion"
+upgradeLion.OnServerEvent:Connect(function(player)
+    local session = sessions[player]
+    local root = activeAvatar(player, session)
+    if not root then return end
+    local level, reason = Simulator.upgradeLion(session.simulator)
+    if level then
+        session.version += 1
+        updatePlayer(player, session)
+        task.defer(save, player, session)
+    end
+    cue:FireClient(player, "lionUpgrade", level, reason)
+end)
+upgradeLion.Parent = shared
 
 eggPrompt.Triggered:Connect(function(player)
     local session = sessions[player]

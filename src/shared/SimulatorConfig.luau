@@ -13,6 +13,8 @@ return {
         {pet = "camel", cost = 22, boost = 4},
     },
     guardian = {offset = 16, radius = 13, interval = 1.6, hits = 4},
+    -- First lion is earned by learning Aleph. Upgrade purchases start at level two.
+    lionUpgrades = {{cost = 0}, {cost = 20}, {cost = 35}, {cost = 50}, {cost = 70}},
     coinReward = 2,
     wordReward = 3,
     learningReward = 5,

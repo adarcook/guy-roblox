@@ -227,3 +227,20 @@ for i = 1, Config.guardian.hits do
 end
 assert(battle.won and Simulator.guardianStep(hero, battle, true, 100) == nil)
 print("Passed guardian learning gate, timing, retreat and victory")
+
+-- Lion upgrades: locked until Aleph, server-side costs, speed, save and merges.
+local upgrades = Simulator.restore(nil)
+assert(Simulator.upgradeLion(upgrades) == nil)
+assert(Simulator.answer(upgrades, "lion", "lion"))
+assert(Simulator.upgradeLion(upgrades) == nil) -- Insufficient stars.
+for i = 1, #Config.coins do assert(Simulator.collect(upgrades, tostring(i))) end
+local originalBalance = Simulator.coins(upgrades)
+local level = Simulator.upgradeLion(upgrades)
+assert(level == 2 and upgrades.lionLevel == 2)
+assert(Simulator.coins(upgrades) == originalBalance - Config.lionUpgrades[2].cost)
+assert(Simulator.guardianInterval(upgrades) < Simulator.guardianInterval(hero))
+local restoredUpgrades = Simulator.restore(upgrades)
+assert(restoredUpgrades.lionLevel == 2 and Simulator.coins(restoredUpgrades) == Simulator.coins(upgrades))
+assert(Simulator.merge(upgrades, upgrades).lionLevel == 2)
+assert(Simulator.restore({lionLevel = 5}).lionLevel == 1)
+print("Passed lion upgrade costs, unlock, battle speed and persistence")

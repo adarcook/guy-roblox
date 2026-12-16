@@ -22,6 +22,7 @@ function Simulator.coins(state)
     for _ in state.words do balance += Config.wordReward end
     for _, record in state.learning do if record.completed then balance += Config.learningReward * (1 + record.repeats) end end
     for i = 1, state.eggs do balance -= Config.eggs[i].cost end
+    for i = 2, state.lionLevel do balance -= Config.lionUpgrades[i].cost end
     return balance
 end
 
@@ -32,6 +33,7 @@ function Simulator.restore(saved)
         collected = knownSet(saved.collected, Config.coins),
         words = knownSet(saved.words, Config.words),
         eggs = 0,
+        lionLevel = 1,
         learning = {},
         lastPet = if saved.lastPet == "lion" or saved.lastPet == "camel" then saved.lastPet else nil,
     }
@@ -46,6 +48,13 @@ function Simulator.restore(saved)
     for i = 1, count(saved.eggs, #Config.eggs) do
         if Simulator.coins(state) < Config.eggs[i].cost then break end
         state.eggs = i
+    end
+    -- Upgrade levels are derived from saved progress; never trust a negative balance.
+    if state.learning.lion and state.learning.lion.completed then
+        for i = 2, count(saved.lionLevel, #Config.lionUpgrades) do
+            if Simulator.coins(state) < Config.lionUpgrades[i].cost then break end
+            state.lionLevel = i
+        end
     end
     return state
 end
@@ -70,7 +79,8 @@ function Simulator.merge(old, earned)
     result.lastPet = earned.lastPet or result.lastPet
     result.training = math.max(result.training, earned.training)
     result.eggs = math.max(result.eggs, earned.eggs)
-    return result
+    result.lionLevel = math.max(result.lionLevel, earned.lionLevel)
+    return Simulator.restore(result)
 end
 
 function Simulator.speed(state)
@@ -131,15 +141,31 @@ function Simulator.guardianStep(state, battle, nearby, now)
     end
     if not Simulator.hasLion(state) then return "locked" end
     if not battle.nextHit then
-        battle.nextHit = now + Config.guardian.interval
+        battle.nextHit = now + Simulator.guardianInterval(state)
         battle.hits = 0
         return "start", 0
     end
     if now < battle.nextHit then return nil end
     battle.hits += 1
-    battle.nextHit = now + Config.guardian.interval
+    battle.nextHit = now + Simulator.guardianInterval(state)
     battle.won = battle.hits >= Config.guardian.hits
     return if battle.won then "won" else "hit", battle.hits
+end
+
+-- Only learning Aleph grants access. Server checks each purchase and deducts
+-- the price through the single derived balance in Simulator.coins.
+function Simulator.upgradeLion(state)
+    if not Simulator.hasLion(state) then return nil, "locked" end
+    local nextLevel = state.lionLevel + 1
+    local upgrade = Config.lionUpgrades[nextLevel]
+    if not upgrade then return nil, "complete" end
+    if Simulator.coins(state) < upgrade.cost then return nil, "short" end
+    state.lionLevel = nextLevel
+    return nextLevel
+end
+
+function Simulator.guardianInterval(state)
+    return math.max(.65, Config.guardian.interval - (state.lionLevel - 1) * .22)
 end
 
 function Simulator.hatch(state)
