@@ -1,0 +1,20 @@
+-- Positions are X/Z offsets from the center of the running island.
+return {
+    coins = {
+        {0, 7}, {0, -1}, {-5, -10}, {-13, -19}, {-25, -29}, {-38, -38},
+        {-49, -53}, {-39, -63}, {-25, -68}, {-9, -71}, {8, -69}, {24, -64},
+        {41, -63}, {54, -54}, {59, -42}, {54, -30}, {46, -19}, {40, -7},
+        {24, -32}, {17, -20}, {16, -10},
+    },
+    words = {lion = {-52, -44}, balloon = {23, -43}, camel = {60, -64}},
+    flags = {{-55, 8}, {-55, -25}},
+    eggs = {
+        {pet = "lion", cost = 10, boost = 3},
+        {pet = "camel", cost = 22, boost = 4},
+    },
+    coinReward = 2,
+    wordReward = 3,
+    learningReward = 5,
+    baseSpeed = 16,
+    maxTraining = 12,
+}

@@ -1,6 +1,53 @@
 # Guy Playtest
 
-[משחק פרטי](https://www.roblox.com/games/118015300151543) · [ריצות](https://github.com/adarcook/guy-roblox/actions) · [מעקב](https://github.com/adarcook/guy-roblox/issues/1)
+[משחק פרטי](https://www.roblox.com/games/118015300151543) · [בדיקות ב־GitHub](https://github.com/adarcook/guy-roblox/actions) · [קריינות](VOICE.md)
+
+## Published playtest
+
+On 16.12.2026 at 09:51 Israel time, Roblox Studio published version 7 of the existing private start place `118015300151543` in universe `10788254967`. The build came from commit `187df4b` and matched the locally tested Rojo artifact. Creator Dashboard confirmed the published version and private access. The Roblox game page shows the display name **ממלכת האותיות** and the generated [1920 × 1080 cover](../assets/letter-kingdom-cover.jpg). The previous release is version 6.
+
+The signed-in desktop browser player returned connection error 279. The desktop game page, the cover, and the published version were verified. Joining from the Roblox app and checking cloud saves remain tablet acceptance steps.
+
+[Playtest version history](https://create.roblox.com/dashboard/creations/experiences/10788254967/places/118015300151543/version-history)
+
+## Roblox Studio
+
+From the repository root, use the tools pinned by GitHub Actions. On this desktop their executables are in `%LOCALAPPDATA%\GuyRobloxTools`.
+
+```powershell
+$tools = Join-Path $env:LOCALAPPDATA 'GuyRobloxTools'
+New-Item -ItemType Directory -Force build | Out-Null
+& (Join-Path $tools 'rojo.exe') build default.project.json -o build/playtest.rbxl
+& (Join-Path $tools 'lune.exe') run tests/rules.luau
+Resolve-Path build/playtest.rbxl
+```
+
+Open that local file in Studio and press F5. Use the normal avatar controls to run through the blue and orange flags, follow the coin trail, and interact with the egg nest and purple gate. Use Studio's [Device Simulator](https://create.roblox.com/docs/studio/device-simulator) to select a tablet, switch orientation and repeat with touch emulation. Local Studio sessions start with fresh progress. Verify real DataStore persistence on the private experience after an authorized publication.
+
+On 16.12.2026, Roblox Studio 0.751 completed a client/server smoke test in the iPad Air 5th Generation profile. The driver moved the avatar to interaction points and activated the existing hatchery and gate prompts in the Roblox client. Output showed six passing steps covering spawn and counters, an unaffordable egg, two flags with duplicate rejection, 16 coin pickups plus a single Hebrew lion reward, both paid hatches with final speed 25, and the lion adventure with a return to the running island. The iPad HUD and movement controls were also inspected in landscape and portrait.
+
+To repeat the scripted check, build the place as above, run the following command, then open **build/studio-smoke.rbxl** in Studio. Choose **Window → Output** and press **Play**. The test prints six GUY_STUDIO_PASS lines and ends the session. Use **build/playtest.rbxl** for ordinary play.
+
+```powershell
+& (Join-Path $tools 'lune.exe') run tests/studio/build.luau
+```
+
+Rojo 7.7.1 and Lune 0.11.1 also built the place, compiled 15 scripts and passed the simulator rules and 46 adventure transitions. The physical tablet, cloud saves and approved narration playback still require the private Playtest.
+
+## בדיקת אי הריצה בטאבלט
+
+מריצים אחרי אישור פרסום ל־Guy Playtest הפרטי, בחשבון מורשה ובשרת חדש. רושמים דגם, כיוון מסך, גרסת משחק, ומה גיא מצא בעצמו.
+
+1. להיכנס לאורך ולרוחב. לבדוק שהדמות מופיעה בכיכר, המונים בעברית קריאים, הג'ויסטיק נגיש והמצלמה נוחה גם בריצה.
+2. לרוץ קודם דרך הדגל הכחול ואז דרך הכתום. בכל מעבר המהירות אמורה לעלות ב־1. להישאר על אותו דגל ולוודא שהמהירות נשארת קבועה. לרוץ ביניהם עד שהשינוי מורגש.
+3. לעקוב אחר המטבעות. כל מטבע נעלם ומוסיף 2. לעבור ליד אריה, בלון וגמל. בכל גילוי מופיעים האות והמילה ומתקבלים 3 מטבעות בפעם הראשונה. לחזור לפריט ולוודא שהמילה חוזרת והיתרה נשארת קבועה.
+4. לגשת לביצים ולהקיש על ההנחיה. עם פחות מ־10 מטבעות מופיע מחיר והיתרה נשארת קבועה. הביצה הראשונה עולה 10 ומוסיפה אריה ו־3 למהירות. השנייה עולה 22 ומוסיפה גמל ו־4 למהירות. לבדוק שהחיה האחרונה עוקבת אחרי גיא.
+5. דרך השער הסגול לפתוח את ממלכת האותיות, לשחק בשלב האריה ולחזור דרך ״אי הריצה״. לוודא שהמצלמה, התנועה והחיה חוזרות.
+6. לצאת ולהיכנס לשרת חדש. לבדוק שהמטבעות שכבר נאספו נשארים אסופים, היתרה, המהירות והחיה נשמרו, והאוסף הישן עדיין זמין.
+7. אחרי הוספת מזהי הקריינות והענקת גישה לחוויה, להאזין לאריה, בלון וגמל. לבדוק שההקלטה מתאימה לפריט ושכפתור ״שמע שוב״ משמיע אותה שוב. לתעד אם גיא ביקש עזרה ואיזה חלק רצה לשחק שוב.
+
+
+## בדיקות ממלכת האותיות
 
 15.12.2026 — ב־Studio מקומי נצפו מסך הבית, בחירת האריה וקפיצה עד להצלחה, הפרחת בלונים, רכיבה בשלוש תחנות, שאלות חזרה ומסכי הצלחה. בלון אמצעי חזר בטעות לתצוגה. תיקון המערך נבדק ב־Lune. שמירה בענן, שמע וטאבלט דורשים אימות נוסף. התסריט נמצא ב־[VOICE](VOICE.md).
 

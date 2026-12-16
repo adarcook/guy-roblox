@@ -3,19 +3,37 @@ local ui = require(script.Parent:WaitForChild("UI"))
 local scene = {}
 local V, at, rot = Vector3.new,CFrame.new,CFrame.Angles
 local light = game:GetService("Lighting")
-light.ClockTime, light.Brightness = 14,2
-light.Ambient = Color3.fromHex("c7b5d8")
-light.OutdoorAmbient = Color3.fromHex("bdcdea")
 local bloom = Instance.new("BloomEffect")
 bloom.Intensity, bloom.Size, bloom.Threshold = .26,22,1.18
+bloom.Enabled = false
 bloom.Parent = light
 local world = Art.model(workspace,"Kingdom")
 local islands, actors = {},{}
 local focus = V(0,3.25,0)
-local camera = workspace.CurrentCamera
-camera.CameraType = Enum.CameraType.Scriptable
 local eye = V(0,10,26)
-camera.CFrame = CFrame.lookAt(eye,focus)
+local active = false
+local avatarFov, islandLight
+
+function scene.setActive(enabled)
+    if active == enabled then return end
+    active = enabled
+    bloom.Enabled = enabled
+    local camera = workspace.CurrentCamera
+    if enabled then
+        islandLight = {light.ClockTime, light.Brightness, light.Ambient, light.OutdoorAmbient}
+        light.ClockTime, light.Brightness = 14, 2
+        light.Ambient = Color3.fromHex("c7b5d8")
+        light.OutdoorAmbient = Color3.fromHex("bdcdea")
+        avatarFov = camera.FieldOfView
+        camera.CameraType = Enum.CameraType.Scriptable
+    else
+        light.ClockTime, light.Brightness, light.Ambient, light.OutdoorAmbient = table.unpack(islandLight)
+        camera.FieldOfView = avatarFov
+        camera.CameraType = Enum.CameraType.Custom
+        local character = game:GetService("Players").LocalPlayer.Character
+        if character then camera.CameraSubject = character:FindFirstChildOfClass("Humanoid") end
+    end
+end
 local clouds = {}
 for i=1,13 do
     local cloud = Art.model(world,"Cloud")
@@ -59,6 +77,8 @@ function scene.add(id,x,index,caption,callback)
 end
 
 game:GetService("RunService"):BindToRenderStep("LetterCamera",Enum.RenderPriority.Camera.Value+1,function(dt)
+    if not active then return end
+    local camera = workspace.CurrentCamera
     local t = os.clock()
     local size = camera.ViewportSize
     local width = math.max(1,size.X)

@@ -1,0 +1,180 @@
+local Island = {}
+local Vector = Vector3.new
+local offset = Vector(0, 0, 520)
+local cream, dark = "fff2c7", "25405d"
+local grass, trail, green = "92cb79", "f4cb87", "57ae78"
+local wood, rock = "a26746", "7897ab"
+local flagColors = {"49c8ff", "ff9b53"}
+
+local function point(x, y, z)
+    return offset + Vector(x, y, z)
+end
+
+local function part(parent, name, color, pos, size, solid, shape, material)
+    local item = Instance.new("Part")
+    item.Name, item.Color = name, Color3.fromHex(color)
+    item.Position, item.Size = pos, size
+    item.Anchored, item.CanCollide = true, solid == true
+    item.CanTouch, item.CanQuery = false, solid == true
+    item.TopSurface, item.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+    item.Shape = shape or Enum.PartType.Block
+    item.Material = material or Enum.Material.SmoothPlastic
+    item.Parent = parent
+    return item
+end
+
+local function plate(parent, name, color, x, y, z, width, height, depth)
+    return part(parent, name, color, point(x, y, z), Vector(width, height, depth), true)
+end
+
+local function line(parent, a, b, width, colour)
+    local middle = (a + b) * .5
+    local item = part(parent, "Path", colour, middle, Vector(width, .12, (a - b).Magnitude + width * .36))
+    item.CFrame = CFrame.lookAt(middle, b)
+end
+
+local function sign(parent, caption, x, z, color, width, y)
+    y = y or 5.5
+    plate(parent, "SignPost", wood, x, y / 2, z, .55, y, .55)
+    local board = plate(parent, "Sign", color, x, y, z, width, 2.65, .62)
+    board.CanCollide, board.CanQuery = false, false
+    for _, face in {Enum.NormalId.Front, Enum.NormalId.Back} do
+        local gui = Instance.new("SurfaceGui")
+        gui.Face = face
+        gui.CanvasSize = Vector2.new(640, 165)
+        gui.Parent = board
+        local text = Instance.new("TextLabel")
+        text.Size, text.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+        text.Text, text.TextColor3 = caption, Color3.fromHex(cream)
+        text.TextScaled, text.Font = true, Enum.Font.GothamBold
+        text.TextDirection, text.AutoLocalize = Enum.TextDirection.RightToLeft, false
+        text.Parent = gui
+    end
+end
+
+local function tree(parent, x, z, scale, color)
+    plate(parent, "Trunk", wood, x, 2 * scale, z, scale, 4 * scale, scale)
+    for i = -1, 1 do
+        part(parent, "Leaves", color, point(x + 1.4 * i * scale, (6 - math.abs(i)) * scale, z),
+            Vector(4, 5, 4) * scale, false, Enum.PartType.Ball)
+    end
+end
+
+local function prompt(parent, label)
+    local use = Instance.new("ProximityPrompt")
+    use.ActionText = label
+    use.ClickablePrompt = true
+    use.RequiresLineOfSight = false
+    use.MaxActivationDistance = 13
+    use.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
+    use.Parent = parent
+    return use
+end
+
+local function group(parent, name)
+    local folder = Instance.new("Folder")
+    folder.Name, folder.Parent = name, parent
+    return folder
+end
+
+function Island.build(config)
+    local island = Instance.new("Model")
+    island.Name = "RunningIsland"
+    local map = group(island, "Scenery")
+    local coins = group(island, "Coins")
+    local words = group(island, "Words")
+    local flags = group(island, "Flags")
+    plate(map, "IslandRock", rock, 0, -6.5, -9, 166, 9, 164)
+    plate(map, "Meadow", grass, 0, -1.1, -9, 168, 2.2, 166)
+    plate(map, "Sea", "4fadc5", 0, -10, -5, 415, 2, 400)
+    for _, x in {-83, 83} do
+        plate(map, "Hedge", green, x, 1, -9, 2.5, 2.2, 165)
+    end
+    plate(map, "Hedge", green, 0, 1, 72, 165, 2.2, 2.8)
+    for _, side in {-1, 1} do
+        plate(map, "Hedge", green, 47 * side, 1, -90, 73, 2.2, 2.8)
+    end
+
+    plate(map, "Plaza", "fce1ab", 0, .11, 23, 43, .22, 30)
+    plate(map, "Track", "bc7762", -55, .075, -8, 24, .15, 49)
+    for _, x in {-66, -44} do plate(map, "TrackEdge", cream, x, .16, -8, .39, .15, 49) end
+    for z = -30, 13, 7 do plate(map, "TrackStripe", "f7bca4", -55, .17, z, .7, .1, 3.4) end
+    line(map, point(-20, .06, 23), point(-54, .06, 16), 8, trail)
+    line(map, point(20, .06, 23), point(43, .06, 15), 8, trail)
+    line(map, point(0, .06, 33), point(0, .06, 58), 9, trail)
+    for i = 2, #config.coins do
+        local a, b = config.coins[i - 1], config.coins[i]
+        line(map, point(a[1], .08, a[2]), point(b[1], .08, b[2]), 7, trail)
+    end
+    line(map, point(0, .08, 12), point(0, .08, 6), 8, trail)
+    line(map, point(40, .08, -7), point(42, .08, 15), 8, trail)
+    for _, treeSpec in {
+        {-77, 54, 1.5}, {-58, 62, 1.2}, {68, 53, 1.5}, {53, 60, 1.1},
+        {-76, 23, 1.2}, {-75, -37, 1.5}, {-70, -62, 1.2}, {-63, -78, 1.5},
+        {-16, -80, 1.3}, {21, -81, 1.4}, {71, -75, 1.6}, {75, -34, 1.3},
+        {69, -9, 1.2}, {-34, -41, .9}, {-26, -54, 1.2}, {8, -49, 1.1},
+        {13, -34, .8}, {-30, 7, .8}, {27, 27, 1.1}, {-14, 56, .8}, {15, 57, .9},
+    } do
+        tree(map, treeSpec[1], treeSpec[2], treeSpec[3], if treeSpec[2] % 2 == 0 then "408e65" else "5ea85b")
+    end
+    plate(map, "Pond", "66c6df", -16, .055, -43, 20, .11, 15)
+    for i = 1, 6 do
+        local x, z = -25 + 2.5 * i, -45 + 3 * math.sin(i)
+        part(map, "LilyPad", "69af70", point(x, .17, z), Vector(1.4, .18, 1.4), false, Enum.PartType.Ball)
+    end
+
+    sign(map, "אי הריצה", -1, 10, dark, 10, 8)
+    sign(map, "מסלול אימון", -55, 15, "8d4652", 12, 6.5)
+    sign(map, "ביצים וחיות", 43, 6, "744484", 12, 7)
+    sign(map, "ממלכת האותיות", 0, 62, "674a91", 14, 8)
+    sign(map, "מצפור", 0, -83, dark, 9)
+    for _, side in {-1, 1} do
+        plate(map, "LookoutRail", wood, side * 7, 1.15, -92, .8, 2.3, 14)
+    end
+    plate(map, "LookoutDeck", wood, 0, -.35, -93, 15, 1.4, 17)
+    plate(map, "LookoutRail", wood, 0, 1.15, -101, 15, 2.3, .8)
+
+    local spawn = Instance.new("SpawnLocation")
+    spawn.Name, spawn.Position, spawn.Size = "IslandSpawn", point(0, .43, 23), Vector(6.8, .65, 6.8)
+    spawn.Anchored, spawn.Neutral, spawn.Duration = true, true, 0
+    spawn.Color, spawn.Material = Color3.fromHex("eefcf2"), Enum.Material.SmoothPlastic
+    spawn.CFrame = CFrame.lookAt(spawn.Position, point(0, .43, 0))
+    spawn.Parent = island
+
+    for i, pos in config.flags do
+        local x, z = pos[1], pos[2]
+        plate(flags, tostring(i), flagColors[i], x, .2, z, 19, .19, 4.5)
+        for _, side in {-1, 1} do
+            plate(map, "Flagpole", cream, x + side * 10, 3.1, z, .32, 6.2, .32)
+            plate(map, "Flag", flagColors[i], x + side * 8.6, 5.5, z, 2.8, 1.35, .45)
+        end
+    end
+    for i, pos in config.coins do
+        local coin = part(coins, tostring(i), "ffca49", point(pos[1], 2.25, pos[2]), Vector(.68, 2.5, 2.5),
+            false, Enum.PartType.Cylinder, Enum.Material.Neon)
+        coin.CFrame *= CFrame.Angles(0, math.rad(34 + i * 27), 0)
+    end
+    for id, pos in config.words do
+        local x, z = pos[1], pos[2]
+        plate(words, id, "e9d1ff", x, .24, z, 6.5, .48, 6.5).CanCollide = false
+        for _, side in {-1, 1} do
+            plate(map, "DiscoveryStone", "a986d1", x + side * 3.7, .6, z + 1.4, .84, 1.2, .84)
+        end
+    end
+
+    local nest = plate(map, "Nest", "a876a0", 43, .45, 16, 12, .9, 11)
+    for i, color in {"ffdf8f", "b79aff", "82e4d8"} do
+        part(map, "Egg", color, point(43 + (i - 2) * 2.8, 2.75, 16 + i % 2),
+            Vector(2.55, 3.8, 2.55), false, Enum.PartType.Ball)
+    end
+    local arch = plate(map, "AdventureGate", "966fcd", 0, .42, 57, 11, .75, 7)
+    for _, side in {-1, 1} do
+        plate(map, "ArchPillar", "674a91", side * 4.5, 3.35, 58, 1.35, 6.7, 1.5)
+        plate(map, "ArchLight", "dda2ff", side * 4.5, 5.4, 58, 1.58, 1.6, 1.65)
+    end
+    plate(map, "ArchBeam", "966fcd", 0, 6.55, 58, 10, 1, 1.55)
+    island.Parent = workspace
+    return island, spawn, prompt(nest, "ביצה"), prompt(arch, "נכנסים")
+end
+
+return Island

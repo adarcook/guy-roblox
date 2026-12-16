@@ -2,6 +2,7 @@ local player = game:GetService("Players").LocalPlayer
 local root = Instance.new("ScreenGui")
 root.ResetOnSpawn = false
 root.Name = "LetterWorld"
+root.Enabled = false
 root.ScreenInsets = Enum.ScreenInsets.None
 root.Parent = player:WaitForChild("PlayerGui")
 local ui = {root=root}
