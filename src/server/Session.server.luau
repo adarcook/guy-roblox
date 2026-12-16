@@ -13,6 +13,7 @@ local lighting = game:GetService("Lighting")
 lighting.ClockTime, lighting.Brightness = 14.25, 2
 lighting.OutdoorAmbient = Color3.fromHex("b1c4db")
 local island, spawn, eggPrompt, gatePrompt = Island.build(Config)
+Island.decorateEnvironment()
 local coinParts, wordParts = island.Coins:GetChildren(), island.Words:GetChildren()
 local store = if game.GameId ~= 0 and not RunService:IsStudio()
     then game:GetService("DataStoreService"):GetDataStore("GuyCollection_v1") else nil
@@ -77,6 +78,7 @@ local function join(player)
     session.loadFailed = not ok
     session.state.offline = not ok
     player:SetAttribute("GuyAdventure", false)
+    player:SetAttribute("GuyGuardianWon", false)
     player:SetAttribute("GuyFoundAnimal", next(session.simulator.words) ~= nil)
     for id, record in session.simulator.learning do
         if record.completed then player:SetAttribute("GuySolved_" .. id, true) end
@@ -133,6 +135,31 @@ task.spawn(function()
                     visited = part.Name
                     break
                 end
+            end
+            -- Bet is protected regardless of the direction of approach.
+            if visited == "balloon" and not session.guardianWon then
+                session.challenge, session.visited = nil, nil
+                if not Simulator.hasLion(session.simulator) then
+                    if os.clock() >= (session.guardianHintAt or 0) then
+                        session.guardianHintAt = os.clock() + 5
+                        cue:FireClient(player, "guardianLocked")
+                    end
+                else
+                    session.guardianStarted = session.guardianStarted or os.clock()
+                    local hits = math.min(3, math.floor((os.clock() - session.guardianStarted) / .8) + 1)
+                    if hits ~= session.guardianHits then
+                        session.guardianHits = hits
+                        cue:FireClient(player, "guardianHit", hits)
+                    end
+                    if hits == 3 then
+                        session.guardianWon = true
+                        player:SetAttribute("GuyGuardianWon", true)
+                    end
+                end
+                continue
+            end
+            if visited ~= "balloon" and not session.guardianWon then
+                session.guardianStarted, session.guardianHits = nil, nil
             end
             if visited and visited ~= session.visited then
                 session.challenge = visited
