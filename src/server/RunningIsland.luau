@@ -2,7 +2,7 @@ local Island = {}
 local Vector = Vector3.new
 local offset = Vector(0, 0, 520)
 local cream, dark = "fff2c7", "25405d"
-local grass, trail, green = "92cb79", "f4cb87", "57ae78"
+local grass, trail, green = "609b59", "b9a58a", "397b59"
 local wood, rock = "a26746", "7897ab"
 
 local function point(x, y, z)
@@ -30,6 +30,7 @@ local function line(parent, a, b, width, colour)
     local middle = (a + b) * .5
     local item = part(parent, "Path", colour, middle, Vector(width, .12, (a - b).Magnitude + width * .36))
     item.CFrame = CFrame.lookAt(middle, b)
+    item.Material = Enum.Material.Cobblestone
 end
 
 local function sign(parent, caption, x, z, color, width, y)
@@ -52,11 +53,21 @@ local function sign(parent, caption, x, z, color, width, y)
 end
 
 local function tree(parent, x, z, scale, color)
-    plate(parent, "Trunk", wood, x, 2 * scale, z, scale, 4 * scale, scale)
-    for i = -1, 1 do
-        part(parent, "Leaves", color, point(x + 1.4 * i * scale, (6 - math.abs(i)) * scale, z),
-            Vector(4, 5, 4) * scale, false, Enum.PartType.Ball)
+    local trunk = part(parent, "Trunk", "72513d", point(x, 3.3 * scale, z),
+        Vector(6.6, 1.3, 1.3) * scale, true, Enum.PartType.Cylinder, Enum.Material.Wood)
+    trunk.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+    for i = 0, 4 do
+        local angle = i * math.pi * 2 / 5
+        local base = point(x, 4.5 * scale, z)
+        local tip = point(x + math.cos(angle) * 2.4 * scale, 7.2 * scale, z + math.sin(angle) * 2.4 * scale)
+        local branch = part(parent, "Branch", "72513d", (base + tip) / 2,
+            Vector(.65 * scale, .65 * scale, (tip - base).Magnitude), false, nil, Enum.Material.Wood)
+        branch.CFrame = CFrame.lookAt(branch.Position, tip)
+        part(parent, "Canopy", color, tip + Vector(0, scale, 0),
+            Vector(5.5, 4.6, 5.5) * scale, false, Enum.PartType.Ball, Enum.Material.Grass)
     end
+    part(parent, "Crown", "83b968", point(x, 10 * scale, z),
+        Vector(5.8, 4.4, 5.8) * scale, false, Enum.PartType.Ball, Enum.Material.Grass)
 end
 
 local function prompt(parent, label)
@@ -82,8 +93,8 @@ function Island.build(config)
     local map = group(island, "Scenery")
     local coins = group(island, "Coins")
     local words = group(island, "Words")
-    plate(map, "IslandRock", rock, 0, -6.5, -9, 166, 9, 164)
-    plate(map, "Meadow", grass, 0, -1.1, -9, 168, 2.2, 166)
+    plate(map, "IslandRock", rock, 0, -6.5, -9, 166, 9, 164).Material = Enum.Material.Slate
+    plate(map, "Meadow", grass, 0, -1.1, -9, 168, 2.2, 166).Material = Enum.Material.Grass
     plate(map, "Sea", "4fadc5", 0, -10, -5, 415, 2, 400)
     for _, x in {-83, 83} do
         plate(map, "Hedge", green, x, 1, -9, 2.5, 2.2, 165)
@@ -93,9 +104,9 @@ function Island.build(config)
         plate(map, "Hedge", green, 47 * side, 1, -90, 73, 2.2, 2.8)
     end
 
-    plate(map, "Plaza", "fce1ab", 0, .11, 23, 43, .22, 30)
+    plate(map, "Plaza", "fce1ab", 0, .11, 23, 43, .22, 30).Material = Enum.Material.Pavement
     -- A garden replaces the obsolete race track; existing pickup routes stay intact.
-    plate(map, "GardenCourt", "e8d7b5", -55, .08, -8, 24, .16, 49)
+    plate(map, "GardenCourt", "e8d7b5", -55, .08, -8, 24, .16, 49).Material = Enum.Material.Cobblestone
     for _, x in {-66, -44} do
         for z = -28, 12, 8 do
             part(map, "GardenCrystal", "9be8ff", point(x, 1.5, z), Vector(1.3, 3, 1.3), false, nil, Enum.Material.Neon)
@@ -189,6 +200,39 @@ function Island.build(config)
                 point(spec[1] + i * 1.1, .6, spec[2]), Vector(.9, .9, .9), false, Enum.PartType.Ball)
         end
     end
+
+    -- Natural scenery outside the existing playable area.
+    local terrain = workspace.Terrain
+    terrain.WaterColor = Color3.fromHex("37a8b8")
+    terrain.WaterTransparency = .25
+    terrain.WaterReflectance = .45
+    terrain.WaterWaveSize, terrain.WaterWaveSpeed = .18, 12
+    -- Four strips leave the island and lookout collision geometry untouched.
+    for _, spec in {{-145, -5, 110, 396}, {145, -5, 110, 396}, {0, 140, 180, 120}, {0, -155, 180, 90}} do
+        terrain:FillBlock(CFrame.new(point(spec[1], -7, spec[2])), Vector(spec[3], 4, spec[4]), Enum.Material.Water)
+    end
+    for _, spec in {{-125, -60, 28}, {130, -72, 34}, {-125, 30, 22}, {125, 35, 25}, {0, -145, 38}} do
+        terrain:FillBall(point(spec[1], -8, spec[2]), spec[3], Enum.Material.Rock)
+        terrain:FillBall(point(spec[1], -4, spec[2]), spec[3] * .82, Enum.Material.Grass)
+    end
+    local lighting = game:GetService("Lighting")
+    lighting.ClockTime, lighting.Brightness = 16, 2.2
+    lighting.GlobalShadows = true
+    lighting.EnvironmentDiffuseScale, lighting.EnvironmentSpecularScale = .45, .65
+    local atmosphere = Instance.new("Atmosphere")
+    atmosphere.Name = "KingdomAtmosphere"
+    atmosphere.Density, atmosphere.Haze, atmosphere.Glare = .24, 1.1, .12
+    atmosphere.Color, atmosphere.Decay = Color3.fromHex("dcecff"), Color3.fromHex("a2b9d6")
+    atmosphere.Parent = lighting
+    local bloom = Instance.new("BloomEffect")
+    bloom.Name = "KingdomBloom"
+    bloom.Intensity, bloom.Size, bloom.Threshold = .22, 24, 1.4
+    bloom.Parent = lighting
+    local grade = Instance.new("ColorCorrectionEffect")
+    grade.Name = "KingdomGrade"
+    grade.Contrast, grade.Saturation = .08, .06
+    grade.TintColor = Color3.fromHex("fff5e7")
+    grade.Parent = lighting
 
     sign(map, "גן הקסמים", -12, 10, dark, 8, 6)
     sign(map, "ביצים וחיות", 43, 6, "744484", 12, 7)
