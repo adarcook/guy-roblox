@@ -116,6 +116,12 @@ function Simulator.answer(state, id, choice)
     return correct
 end
 
+-- Only learning the letter unlocks the guardian encounter, not buying an egg.
+function Simulator.hasLion(state)
+    local record = state.learning.lion
+    return record ~= nil and record.completed == true
+end
+
 function Simulator.hatch(state)
     local egg = Config.eggs[state.eggs + 1]
     if not egg then return nil, "complete" end
