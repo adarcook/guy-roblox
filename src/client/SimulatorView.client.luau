@@ -6,10 +6,12 @@ local Config = require(ReplicatedStorage:WaitForChild("SimulatorConfig"))
 local Levels = require(ReplicatedStorage:WaitForChild("Levels"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Art = require(script.Parent:WaitForChild("Art"))
+local NarrationChapters = require(script.Parent:WaitForChild("NarrationChapters"))
 local world = workspace:WaitForChild("RunningIsland")
 local cue = ReplicatedStorage:WaitForChild("SimulatorCue")
 local landmarks = world:WaitForChild("Words")
 local pickups = world:WaitForChild("Coins")
+local chestFolder = world:WaitForChild("Scenery"):WaitForChild("TreasureChests")
 local eggPrompt = world:WaitForChild("Scenery"):WaitForChild("Nest"):WaitForChild("ProximityPrompt")
 
 local root = Instance.new("ScreenGui")
@@ -44,7 +46,12 @@ end
 
 local speed = label("Speed", UDim2.fromScale(.81, 0), UDim2.new(.29, 0, 0, 44), "284964", 24)
 local coins = label("Coins", UDim2.fromScale(.5, 0), UDim2.new(.29, 0, 0, 44), "80511f", 24)
-local pets = label("Pets", UDim2.fromScale(.19, 0), UDim2.new(.29, 0, 0, 44), "674782", 24)
+local pets = label("Pets", UDim2.fromScale(.19, 0), UDim2.new(.29, 0, 0, 44), "674782", 24, true)
+pets.Text = "↻"
+pets.TextXAlignment = Enum.TextXAlignment.Right
+local selectedPreview = Instance.new("ViewportFrame")
+selectedPreview.Name, selectedPreview.Position, selectedPreview.Size = "SelectedHeroPreview", UDim2.fromOffset(5, 2), UDim2.fromOffset(42, 40)
+selectedPreview.BackgroundTransparency, selectedPreview.Active, selectedPreview.Parent = 1, false, pets
 local panel = Instance.new("Frame")
 panel.Name, panel.AnchorPoint = "HeroEvolutionPanel", Vector2.new(1, 0)
 panel.Position, panel.Size = UDim2.new(1, -14, 0, 92), UDim2.fromOffset(300, 210)
@@ -64,7 +71,7 @@ local function panelText(name, text, position, size, color, fontSize)
     constraint.MinTextSize, constraint.MaxTextSize = 11, fontSize
     return item
 end
-panelText("Title", "האריה שלי", UDim2.fromOffset(7, 3), UDim2.new(1, -14, 0, 29), "533b64", 23)
+local panelTitle = panelText("Title", "האריה שלי", UDim2.fromOffset(7, 3), UDim2.new(1, -14, 0, 29), "533b64", 23)
 local currentView = Instance.new("ViewportFrame")
 currentView.Name, currentView.Position, currentView.Size = "CurrentLion", UDim2.fromOffset(18, 37), UDim2.fromOffset(100, 82)
 currentView.BackgroundColor3, currentView.Parent = Color3.fromHex("f9df9b"), panel
@@ -83,37 +90,72 @@ progressFill.Name, progressFill.Size = "Fill", UDim2.fromScale(0, 1)
 progressFill.BackgroundColor3, progressFill.Parent = Color3.fromHex("f4bb35"), progressBack
 Instance.new("UICorner", progressFill).CornerRadius = UDim.new(1, 0)
 local upgrade = Instance.new("TextButton")
-upgrade.Name, upgrade.Position, upgrade.Size = "LionUpgrade", UDim2.fromOffset(16, 155), UDim2.new(1, -32, 0, 48)
+upgrade.Name, upgrade.Position, upgrade.Size = "HeroUpgrade", UDim2.fromOffset(16, 155), UDim2.new(1, -32, 0, 48)
 upgrade.BackgroundColor3, upgrade.TextColor3 = Color3.fromHex("7953a3"), Color3.fromHex("fff8e5")
 upgrade.Text, upgrade.Font, upgrade.TextScaled = "⭐ שדרוג", Enum.Font.GothamBlack, true
 upgrade.Parent = panel
 Instance.new("UICorner", upgrade).CornerRadius = UDim.new(0, 13)
+local abilityButton = label("HeroAbility", UDim2.new(.5, 0, 1, -74), UDim2.fromOffset(190, 58), "2d7895", 20, true)
+abilityButton.AnchorPoint = Vector2.new(.5, 1)
+abilityButton.Visible = false
+abilityButton.Active = true
 local upgradeConstraint = Instance.new("UITextSizeConstraint", upgrade)
 upgradeConstraint.MinTextSize, upgradeConstraint.MaxTextSize = 14, 22
 local upgradeScale = Instance.new("UIScale", upgrade)
 local pulseRunning = false
 local previews = {}
 local previewLevels = {}
-local function preview(view, level)
-    if previewLevels[view] == level then return end
+local function preview(view, hero, level)
+    local key = hero .. ":" .. level
+    if previewLevels[view] == key then return end
     local prior = previews[view]
     if prior then prior:Destroy() end
     local oldCamera = view:FindFirstChildWhichIsA("Camera")
     if oldCamera then oldCamera:Destroy() end
     local worldModel = Instance.new("WorldModel", view)
+    view.Ambient, view.LightColor, view.LightDirection = Color3.fromHex("fff2cf"), Color3.fromHex("ffffff"), Vector3.new(-1, -1, -1)
     previews[view] = worldModel
-    local model = Art.item(worldModel, "lion", 1)
-    Art.evolveLion(model, level)
-    model:ScaleTo(if level == 2 then 1.14 else 1)
+    local model = Art.item(worldModel, hero, 1)
+    Art.evolveHero(model, hero, level)
+    model:ScaleTo(if hero == "lion" and level == 2 then 1.14 else 1 + (level - 1) * .055)
     model:PivotTo(CFrame.new(0, -1.6, 0))
     local camera = Instance.new("Camera", view)
     view.CurrentCamera = camera
     camera.CFrame = CFrame.lookAt(Vector3.new(0, 2.1, 6.5), Vector3.new(0, 2.1, 0))
-    previewLevels[view] = level
+    previewLevels[view] = key
 end
 local availableAnnounced
 local note = label("Tip", UDim2.new(.5, 0, 0, 53), UDim2.new(.83, 0, 0, 47), "284964", 25)
 local replay = label("Replay", UDim2.new(.5, 0, 0, 107), UDim2.new(.42, 0, 0, 48), "674782", 22, true)
+local replayKeys = {}
+local storyPlayed = {}
+local function narrateStory(chapter, events, fallback, onceKey, tail)
+    if onceKey and storyPlayed[onceKey] then return false end
+    if onceKey then storyPlayed[onceKey] = true end
+    local configured = NarrationChapters[chapter]
+    local keys, allConfigured = {}, configured ~= nil
+    for _, event in events do
+        local key = configured and configured[event]
+        if not key then allConfigured = false; break end
+        table.insert(keys, key)
+    end
+    local ready = allConfigured
+    if ready then
+        for _, key in keys do if not Audio.has(key) then ready = false; break end end
+    end
+    if not ready then keys = fallback or {} end
+    local usable = {}
+    for _, key in keys do if Audio.has(key) then table.insert(usable, key) end end
+    for _, key in tail or {} do if Audio.has(key) then table.insert(usable, key) end end
+    if #usable == 0 then return false end
+    replayKeys, replay.Visible = usable, true
+    replay.Text = "שמע שוב 🔊"
+    Audio.sequence(usable, 3)
+    return true
+end
+local function chapterForHero(hero)
+    return if hero == "balloon" then "sky_islands" elseif hero == "camel" then "treasure_desert" else "forest"
+end
 for _, entry in {speed, coins, pets, note, replay} do
     local size = Instance.new("UISizeConstraint")
     size.MaxSize = Vector2.new(if entry == note then 460 elseif entry == replay then 150 else 220, 100)
@@ -152,6 +194,19 @@ for index, level in Levels do
         glow.Parent = letter
         letter.Parent = banner
     end
+end
+for _, spec in Config.chests do
+    local chest = chestFolder:WaitForChild(spec.id)
+    local function chestVisibility()
+        local hint = chest:FindFirstChild("ChestHint")
+        if hint then hint.Enabled = player:GetAttribute("GuyChest_" .. spec.id) ~= true end
+        local lid = chestFolder:FindFirstChild(spec.id .. "_Lid")
+        if lid and player:GetAttribute("GuyChest_" .. spec.id) == true then
+            lid.Color = Color3.fromHex("ffd36e")
+        end
+    end
+    player:GetAttributeChangedSignal("GuyChest_" .. spec.id):Connect(chestVisibility)
+    chestVisibility()
 end
 local coinVisuals = {}
 local function starVisual(name, position, pixels, distance)
@@ -216,6 +271,30 @@ local function secretVisibility()
 end
 player:GetAttributeChangedSignal("GuyStarReward_" .. Config.rewardIds.secretStar):Connect(secretVisibility)
 secretVisibility()
+
+local skySpec = Config.skyTreasure.position
+local skyTreasure = starVisual("SkyTreasure", islandOrigin + Vector3.new(skySpec[1], skySpec[2], skySpec[3]), 92, 100)
+skyTreasure.part:SetAttribute("RewardId", Config.rewardIds.skyTreasure)
+local function skyTreasureVisibility()
+    local found = player:GetAttribute("GuyStarReward_" .. Config.rewardIds.skyTreasure) == true
+    skyTreasure.label.Visible, skyTreasure.light.Enabled = not found, not found
+    if found then skyTreasure.part.Parent = nil end
+end
+player:GetAttributeChangedSignal("GuyStarReward_" .. Config.rewardIds.skyTreasure):Connect(skyTreasureVisibility)
+skyTreasureVisibility()
+
+local desertSpec = Config.desertTreasure.position
+local desertTreasure = starVisual("DesertTreasure", islandOrigin + Vector3.new(desertSpec[1], desertSpec[2], desertSpec[3]), 100, 105)
+local physicalDesertStar = world:WaitForChild("Scenery"):WaitForChild("DesertTreasure")
+physicalDesertStar.LocalTransparencyModifier = 1
+desertTreasure.part:SetAttribute("RewardId", Config.rewardIds.desertTreasure)
+local function desertTreasureVisibility()
+    local found = player:GetAttribute("GuyStarReward_" .. Config.rewardIds.desertTreasure) == true
+    desertTreasure.label.Visible, desertTreasure.light.Enabled = not found, not found
+    if found then desertTreasure.part.Parent = nil end
+end
+player:GetAttributeChangedSignal("GuyStarReward_" .. Config.rewardIds.desertTreasure):Connect(desertTreasureVisibility)
+desertTreasureVisibility()
 
 local guardian = Instance.new("Part")
 guardian.Name, guardian.Shape = "Guardian", Enum.PartType.Ball
@@ -294,6 +373,7 @@ end
 local function speak(id)
     local level = byId[id]
     lastWord = id
+    replayKeys = {id}
     replay.Visible = Audio.has(id)
     speechUntil = os.clock() + 2.5
     Audio.play(id)
@@ -304,15 +384,22 @@ local function stats()
     speed.Text = "⚡ " .. (player:GetAttribute("GuySpeed") or Config.baseSpeed)
     coins.Text = "★ " .. (player:GetAttribute("GuyCoins") or 0)
     local hatched = player:GetAttribute("GuyEggs") or 0
-    pets.Text = "🐾 " .. hatched .. "/" .. #Config.eggs
-    local level = player:GetAttribute("GuyLionLevel") or 1
-    local nextUpgrade = Config.lionUpgrades[level + 1]
+    local selectedHero = player:GetAttribute("GuyRescuedPet")
+    local heroIcon = if selectedHero == "lion" then "🦁" elseif selectedHero == "balloon" then "🎈" elseif selectedHero == "camel" then "🐪" else "🐾"
+    pets.Text = heroIcon .. "  ↻"
+    abilityButton.Visible = root.Enabled and (selectedHero == "balloon" or selectedHero == "camel")
+    abilityButton.Text = if selectedHero == "balloon" then "🎈  ⬆" else if player:GetAttribute("GuyMounted") then "🐪  לרדת" else "🐪  לרכוב"
+    local hero = if selectedHero == "lion" or selectedHero == "balloon" or selectedHero == "camel" then selectedHero else "lion"
+    local heroKey = string.upper(string.sub(hero, 1, 1)) .. string.sub(hero, 2)
+    local level = player:GetAttribute("Guy" .. heroKey .. "Level") or 1
+    local upgrades = if hero == "lion" then Config.lionUpgrades else Config.heroUpgrades[hero]
+    local nextUpgrade = upgrades and upgrades[level + 1]
     local balance = player:GetAttribute("GuyCoins") or 0
-    local unlocked = player:GetAttribute("GuySolved_lion") == true
+    local unlocked = player:GetAttribute("GuySolved_" .. hero) == true
     panel.Visible = root.Enabled and unlocked
     upgrade.Active = nextUpgrade ~= nil and balance >= nextUpgrade.cost
     upgrade.AutoButtonColor = upgrade.Active
-    upgrade.Text = if nextUpgrade then (if upgrade.Active then "⭐ שדרוג!  " else "⭐ חסרים " .. (nextUpgrade.cost - balance) .. "  ") .. tostring(nextUpgrade.cost) else "האריה מלכותי!"
+    upgrade.Text = if nextUpgrade then (if upgrade.Active then "⭐ שדרוג!  " else "⭐ חסרים " .. (nextUpgrade.cost - balance) .. "  ") .. tostring(nextUpgrade.cost) else "הגיבור בשיאו!"
     upgrade.BackgroundColor3 = Color3.fromHex(if upgrade.Active then "e39a28" else "8b8991")
     if upgrade.Active and not pulseRunning then
         pulseRunning = true
@@ -328,22 +415,29 @@ local function stats()
         end)
     end
     upgradeConstraint.MaxTextSize = if upgrade.Active then 22 else 17
-    local labelNames = {"גור צעיר", "אריה חזק", "אריה משוריין", "אריה קסום", "אריה מלכותי"}
-    currentName.Text = labelNames[level] .. "  ⭐ " .. level
-    nextName.Text = if nextUpgrade then labelNames[level + 1] else "סיימנו!"
-    preview(currentView, level)
-    if nextUpgrade then preview(nextView, level + 1) end
+    local labelNames = {
+        lion = {"גור צעיר", "אריה חזק", "אריה משוריין", "אריה קסום", "אריה מלכותי"},
+        balloon = {"בלון חבר", "בלון חזק", "בלון קסום"},
+        camel = {"גמל חבר", "גמל מהיר", "גמל שומר אוצר"},
+    }
+    panelTitle.Text = if hero == "lion" then "האריה שלי" elseif hero == "balloon" then "הבלון שלי" else "הגמל שלי"
+    currentName.Text = labelNames[hero][level] .. "  ⭐ " .. level
+    nextName.Text = if nextUpgrade then labelNames[hero][level + 1] else "סיימנו!"
+    preview(currentView, hero, level)
+    preview(nextView, hero, if nextUpgrade then level + 1 else level)
+    preview(selectedPreview, hero, level)
     local ratio = if nextUpgrade then math.clamp(balance / nextUpgrade.cost, 0, 1) else 1
     progressFill.Size = UDim2.fromScale(ratio, 1)
-    if unlocked and nextUpgrade and balance >= nextUpgrade.cost and availableAnnounced ~= level then
-        availableAnnounced = level
-        announce("אפשר לחזק את האריה! ⭐", 4)
-        if Audio.has("upgrade_available") then Audio.play("upgrade_available") end
+    local availableKey = hero .. ":" .. level
+    if unlocked and nextUpgrade and balance >= nextUpgrade.cost and availableAnnounced ~= availableKey then
+        availableAnnounced = availableKey
+        announce(if hero == "lion" then "אפשר לחזק את האריה! ⭐" elseif hero == "balloon" then "אפשר לחזק את הבלון! ⭐" else "אפשר לחזק את הגמל! ⭐", 4)
+        narrateStory(chapterForHero(hero), {"upgrade_ready"}, {"reward"}, "upgrade-ready-" .. availableKey)
     elseif not nextUpgrade then
-        nextName.Text = "מלך האריות!"
+        nextName.Text = "הגיבור בשיאו!"
     end
     local nextEgg = Config.eggs[hatched + 1]
-    eggPrompt.Enabled = nextEgg ~= nil and root.Enabled
+    eggPrompt.Enabled = nextEgg ~= nil and root.Enabled and player:GetAttribute("GuySolved_" .. nextEgg.pet) == true
     if nextEgg then eggPrompt.ObjectText = nextEgg.cost .. " מטבעות" end
 end
 local function updatePet()
@@ -353,9 +447,10 @@ local function updatePet()
     local pet = if player:GetAttribute("GuySolved_lion") and not player:GetAttribute("GuyGuardianWon") then "lion" else player:GetAttribute("GuyRescuedPet") or (egg and egg.pet)
     if pet and root.Enabled then
         follower = Art.item(workspace, pet, 1)
-        local level = player:GetAttribute("GuyLionLevel") or 1
-        if pet == "lion" then Art.evolveLion(follower, level) end
-        follower:ScaleTo(if pet == "lion" then (.52 + (level - 1) * .055) * (if level == 2 then 1.14 else 1) else .52)
+        local heroKey = string.upper(string.sub(pet, 1, 1)) .. string.sub(pet, 2)
+        local level = player:GetAttribute("Guy" .. heroKey .. "Level") or 1
+        Art.evolveHero(follower, pet, level)
+        follower:ScaleTo((.52 + (level - 1) * .055) * (if pet == "lion" and level == 2 then 1.14 else 1))
         if pet == "lion" and level >= 3 then
             local shine = Instance.new("Highlight")
             shine.Name = "LionUpgradeGlow"
@@ -371,26 +466,41 @@ local function mode()
     updatePet()
     if root.Enabled then announce("רצים בעקבות המטבעות!", 4) end
 end
-for _, name in {"GuySpeed", "GuyCoins", "GuyEggs", "GuyLionLevel", "GuySolved_lion"} do
+for _, name in {"GuySpeed", "GuyCoins", "GuyEggs", "GuyLionLevel", "GuyBalloonLevel", "GuyCamelLevel", "GuySolved_lion", "GuySolved_balloon", "GuySolved_camel", "GuyRescuedPet", "GuyMounted"} do
     player:GetAttributeChangedSignal(name):Connect(stats)
 end
 player:GetAttributeChangedSignal("GuyEggs"):Connect(updatePet)
-player:GetAttributeChangedSignal("GuyLionLevel"):Connect(updatePet)
+for _, name in {"GuyLionLevel", "GuyBalloonLevel", "GuyCamelLevel"} do player:GetAttributeChangedSignal(name):Connect(updatePet) end
 player:GetAttributeChangedSignal("GuyRescuedPet"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuySolved_lion"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuyGuardianWon"):Connect(updatePet)
 player:GetAttributeChangedSignal("GuyAdventure"):Connect(mode)
 stats()
 mode()
-Audio.play("welcome")
-replay.Text, replay.Visible = "🔊", false
+narrateStory("forest", {"introduction", "objective"}, {"welcome", "lion_intro"}, "world-start")
 upgrade.Activated:Connect(function()
-    if player:GetAttribute("GuySolved_lion") and upgrade.Active then
-        ReplicatedStorage:WaitForChild("UpgradeLion"):FireServer()
+    local hero = player:GetAttribute("GuyRescuedPet")
+    if hero and player:GetAttribute("GuySolved_" .. hero) and upgrade.Active then
+        ReplicatedStorage:WaitForChild("UpgradeHero"):FireServer(hero)
     end
 end)
+abilityButton.Activated:Connect(function()
+    if not abilityButton.Active then return end
+    abilityButton.Active = false
+    ReplicatedStorage:WaitForChild("HeroAbility"):FireServer()
+    task.delay(2.5, function()
+        if abilityButton.Parent then abilityButton.Active = true end
+    end)
+end)
 replay.Activated:Connect(function()
-    if lastWord then announce(speak(lastWord), 3) end
+    if #replayKeys > 0 then
+        Audio.sequence(replayKeys, 5)
+    elseif lastWord then
+        announce(speak(lastWord), 3)
+    end
+end)
+pets.Activated:Connect(function()
+    ReplicatedStorage:WaitForChild("SelectHero"):FireServer()
 end)
 
 -- A persistent world marker follows the first coin, then the lion.
@@ -438,6 +548,7 @@ heading.Size, heading.BackgroundTransparency = UDim2.new(1, -45, 0, 55), 1
 heading.TextColor3, heading.TextScaled, heading.Font = Color3.new(1, 1, 1), true, Enum.Font.GothamBold
 heading.Parent = challenge
 local close = Instance.new("TextButton")
+close.Name = "Close"
 close.Size, close.Position = UDim2.fromOffset(44, 44), UDim2.new(1, -44, 0, 0)
 close.Text, close.TextScaled = "×", true
 close.Parent = challenge
@@ -453,6 +564,7 @@ questionReplay.Activated:Connect(function()
 end)
 for i = 1, 3 do
     local button = Instance.new("TextButton")
+    button.Name = "Choice" .. i
     button.Size, button.Position = UDim2.new(1/3, -10, 1, -70), UDim2.new((i-1)/3, 5, 0, 60)
     button.BackgroundColor3, button.Text = Color3.fromHex("f9e8c7"), ""
     button.Parent = challenge
@@ -514,7 +626,8 @@ local celebration
 local function showChallenge(id)
     if celebration then celebration:Destroy(); celebration = nil end
     challengeId = id
-    replay.Visible = false
+    replayKeys, replay.Visible = {id .. "_question"}, Audio.has(id .. "_question")
+    replay.Text = "שמע שוב 🔊"
     local order = {"lion", "balloon", "camel"}
     for i = #order, 2, -1 do local j = math.random(i); order[i], order[j] = order[j], order[i] end
     heading.Text = byId[id].letter .. "  ❔"
@@ -529,6 +642,7 @@ local function showChallenge(id)
 end
 
 local eggHintAt = 0
+local abilityNarrated = {}
 cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
     if not root.Enabled then return end
     if kind == "guardianLocked" then
@@ -538,6 +652,38 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
         guide.Adornee = landmarks:FindFirstChild("lion")
     elseif kind == "guardianGuide" then
         guide.Enabled, guide.Adornee = true, guardian
+    elseif kind == "heroLocked" then
+        announce("נלמד קודם את האות ב׳! 🎈", 3)
+    elseif kind == "castleLocked" then
+        local hint = if detail == "guardian" then "ננצח עם האריה ונמשיך! 🦁" elseif detail == "balloon" then "נשתמש בבלון ונמצא את אוצר השמיים! 🎈" elseif detail == "camel" then "נרכב במדבר ונמצא את האוצר! 🐪" else "נלמד את שלוש האותיות ונחזור! ⭐"
+        announce(hint, 4)
+    elseif kind == "castleComplete" then
+        challenge.Visible = false
+        Audio.feedback(true)
+        narrateStory("final_castle", {"mixed_recognition", "achievement"}, {"reward"}, "world-complete")
+        rewardCelebration()
+        announce("הצלחת להכיר שלוש אותיות! 🦁🎈🐪🏰", 7)
+    elseif kind == "chestLocked" then
+        announce("נלמד את האות " .. (byId[detail] and byId[detail].letter or "א׳") .. " ואז נפתח את האוצר! ⭐", 4)
+    elseif kind == "chest" then
+        local spec
+        for _, candidate in Config.chests do if candidate.id == detail then spec = candidate; break end end
+        if spec then
+            showChallenge(spec.letter)
+            local chapter = chapterForHero(spec.letter)
+            narrateStory(chapter, {"letter"}, {spec.letter .. "_intro"}, "chest-question-" .. spec.id, {spec.letter .. "_question"})
+            announce("בוא נזהה את האות ונפתח את האוצר! 🧰", 3)
+        end
+    elseif kind == "finalQuestion" then
+        showChallenge(detail)
+        if not storyPlayed["castle-introduction"] then
+            narrateStory("final_castle", {"introduction", "objective"}, {"welcome"}, "castle-introduction", {detail .. "_question"})
+        else
+            replayKeys, replay.Visible = {detail .. "_question"}, Audio.has(detail .. "_question")
+            replay.Text = "שמע שוב 🔊"
+            Audio.play(detail .. "_question", 3)
+        end
+        announce("נכיר את שלוש האותיות ונפתח את הארמון! 🏰", 4)
     elseif kind == "guardianBattle" then
         challenge.Visible = false
         health.Text = string.rep("♥ ", Config.guardian.hits - earned)
@@ -556,15 +702,22 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
             burst:Emit(if detail == "won" then 60 else 20)
             game:GetService("Debris"):AddItem(burst, 1)
         end
-    elseif kind == "lionUpgrade" then
-        if detail then
+        if detail == "won" then
+            narrateStory("forest", {"guardian_win", "transition"}, {"reward", "balloon_intro"}, "forest-transition")
+        end
+    elseif kind == "heroUpgrade" or kind == "lionUpgrade" then
+        local hero = if kind == "heroUpgrade" then detail else "lion"
+        local level = if kind == "heroUpgrade" then earned else detail
+        local reason = if kind == "heroUpgrade" then eligible else earned
+        if type(level) == "number" then
             Audio.feedback(true)
-            announce("האריה שלך התחזק! 🦁⭐", 3)
+            announce(if hero == "balloon" then "הבלון שלך התחזק! 🎈⭐" elseif hero == "camel" then "הגמל שלך התחזק! 🐪⭐" else "האריה שלך התחזק! 🦁⭐", 3)
             rewardCelebration()
-            if Audio.has("lion_upgrade") then Audio.play("lion_upgrade") end
+            narrateStory(chapterForHero(hero), {"upgrade_applied"}, {"reward"}, "upgrade-applied-" .. tostring(hero) .. "-" .. tostring(level))
             local tween = game:GetService("TweenService")
             upgrade.Rotation = -5
             tween:Create(upgrade, TweenInfo.new(.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Rotation = 0}):Play()
+            updatePet()
             if follower then
                 local highlight = Instance.new("Highlight")
                 highlight.FillColor, highlight.OutlineColor = Color3.fromHex("ffe37a"), Color3.fromHex("fff8d0")
@@ -572,40 +725,74 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
                 highlight.Parent = follower
                 game:GetService("Debris"):AddItem(highlight, 1.1)
             end
-        elseif earned == "short" then
+        elseif reason == "short" then
             announce("⭐ עוד כוכבים!", 3)
-        elseif earned == "locked" then
-            announce("🦁  ←  א", 3)
+        elseif reason == "locked" then
+            announce("נלמד את האות כדי לפתוח את החבר! ⭐", 3)
         else
-            announce("🦁 ⭐⭐⭐⭐⭐", 3)
+            announce("הגיבור כבר בשיאו! ⭐", 3)
         end
+    elseif kind == "heroAbility" then
+        if detail == "balloon" then
+            local character = player.Character
+            local body = character and character:FindFirstChild("HumanoidRootPart")
+            if body then
+                local velocity = body.AssemblyLinearVelocity
+                local level = player:GetAttribute("GuyBalloonLevel") or 1
+                body.AssemblyLinearVelocity = Vector3.new(velocity.X, math.max(velocity.Y, 62 + (level - 1) * 12), velocity.Z)
+            end
+        end
+        Audio.feedback(true)
+        announce(if detail == "balloon" then "הבלון מעלה אותנו לשמיים! 🎈" elseif detail == "camel" then "הגמל רץ מהר! 🐪" else "האריה מוכן לקרב! 🦁", 2.5)
+        local abilityChapter = chapterForHero(detail)
+        narrateStory(abilityChapter, {"ability_guidance"}, {detail .. "_play"}, "ability-guidance-" .. detail)
     elseif kind == "coin" then
         announce("+" .. Config.coinReward .. " ⭐", 1.5)
         if os.clock() >= speechUntil then Audio.feedback(true) end
     elseif kind == "starReward" then
-        local rewardName = if detail == Config.rewardIds.secretStar then "כוכב סודי!" else "ניצחון על השומר!"
+        local rewardName = if detail == Config.rewardIds.secretStar then "כוכב סודי!" elseif detail == Config.rewardIds.skyTreasure then "אוצר השמיים!" elseif detail == Config.rewardIds.forestChest or detail == Config.rewardIds.desertChest then "פתחנו את האוצר!" elseif detail == Config.rewardIds.desertTreasure then "אוצר המדבר!" elseif detail == Config.rewardIds.worldOne then "הצלחת להכיר שלוש אותיות!" else "ניצחון על השומר!"
+        for _, spec in Config.chests do
+            if detail == spec.rewardId then
+                local lid = chestFolder:FindFirstChild(spec.id .. "_Lid")
+                if lid then
+                    local tween = game:GetService("TweenService")
+                    tween:Create(lid, TweenInfo.new(.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                        CFrame = lid.CFrame * CFrame.new(0, .7, -.4) * CFrame.Angles(math.rad(-55), 0, 0),
+                    }):Play()
+                end
+            end
+        end
         announce(rewardName .. "  ⭐ +" .. tostring(earned), 4)
         Audio.feedback(true)
+        if detail == Config.rewardIds.skyTreasure then
+            narrateStory("sky_islands", {"treasure", "transition"}, {"balloon_success", "camel_intro"}, "sky-transition")
+        elseif detail == Config.rewardIds.desertTreasure then
+            narrateStory("treasure_desert", {"treasure", "transition"}, {"camel_success", "reward"}, "desert-transition")
+        end
         rewardCelebration()
         local character = player.Character
         local rootPart = character and character:FindFirstChild("HumanoidRootPart")
         if rootPart then
-            giantStar.burst.Parent = rootPart
-            giantStar.burst:Emit(70)
+            local rewardStar = if detail == Config.rewardIds.skyTreasure then skyTreasure else giantStar
+            rewardStar.burst.Parent = rootPart
+            rewardStar.burst:Emit(70)
             task.delay(1, function()
-                if giantStar.burst.Parent == rootPart then giantStar.burst.Parent = giantStar.part end
+                if rewardStar.burst.Parent == rootPart then rewardStar.burst.Parent = rewardStar.part end
             end)
         end
     elseif kind == "word" then
         announce(byId[detail].letter, 6)
         showChallenge(detail)
-        Audio.sequence({detail .. "_intro", detail .. "_question"})
+        local chapter = if detail == "lion" then "forest" elseif detail == "balloon" then "sky_islands" else "treasure_desert"
+        local events = if detail == "lion" then {"letter"} else {"introduction", "objective", "letter"}
+        narrateStory(chapter, events, {detail .. "_intro"}, "chapter-" .. detail, {detail .. "_question"})
     elseif kind == "answer" then
         Audio.feedback(detail)
         if detail then
             challenge.Visible = false
-            Audio.sequence({challengeId .. "_success", "reward"})
-            announce("⭐ +" .. (Config.learningReward + (if earned then Config.wordReward else 0)), 4)
+            local chapter = if challengeId == "lion" then "forest" elseif challengeId == "balloon" then "sky_islands" else "treasure_desert"
+            narrateStory(chapter, {"hero_rescue"}, {challengeId .. "_success", "reward"}, "rescue-" .. challengeId)
+            announce(if eligible then "⭐ +" .. (Config.learningReward + (if earned then Config.wordReward else 0)) else "כל הכבוד! בוא נמשיך לחקור ⭐", 4)
             local marker = landmarks:FindFirstChild(challengeId)
             if marker then
                 if celebration then celebration:Destroy() end
@@ -644,6 +831,16 @@ RunService.RenderStepped:Connect(function(dt)
         giantStar.part.CFrame = CFrame.new(giantStar.base + Vector3.new(0, .42 * math.sin(now * 2), 0))
         giantStar.label.Rotation = (now * 54) % 360
         giantStar.light.Brightness = 2.2 + .8 * math.sin(now * 2.5)
+    end
+    if skyTreasure.label.Visible then
+        skyTreasure.part.CFrame = CFrame.new(skyTreasure.base + Vector3.new(0, .3 * math.sin(now * 2.5), 0))
+        skyTreasure.label.Rotation = (now * 48) % 360
+        skyTreasure.light.Brightness = 1.8 + .5 * math.sin(now * 2)
+    end
+    if desertTreasure.label.Visible then
+        desertTreasure.part.CFrame = CFrame.new(desertTreasure.base + Vector3.new(0, .28 * math.sin(now * 2.5), 0))
+        desertTreasure.label.Rotation = (now * 48) % 360
+        desertTreasure.light.Brightness = 1.8 + .5 * math.sin(now * 2)
     end
     guardian.Position = guardianHome + Vector3.new(0, .35 * math.sin(now * 4), 0)
     guardianModel:PivotTo(CFrame.new(guardian.Position) * CFrame.Angles(0, math.pi + .08 * math.sin(now * 2), 0))

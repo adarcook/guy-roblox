@@ -18,6 +18,43 @@
     "sample_rate": 44100,
     "subtype": "PCM_16"
   },
+  "chapters": {
+    "forest": {
+      "introduction": "forest_intro",
+      "objective": "forest_objective",
+      "letter": "forest_letter",
+      "hero_rescue": "forest_rescue",
+      "ability_guidance": "lion_ability_guide",
+      "upgrade_ready": "upgrade_ready",
+      "upgrade_applied": "upgrade_applied",
+      "guardian_win": "guardian_win",
+      "transition": "forest_transition"
+    },
+    "sky_islands": {
+      "introduction": "sky_intro",
+      "objective": "sky_objective",
+      "letter": "sky_letter",
+      "hero_rescue": "balloon_rescue",
+      "ability_guidance": "balloon_ability_guide",
+      "treasure": "sky_treasure_story",
+      "transition": "sky_transition"
+    },
+    "treasure_desert": {
+      "introduction": "desert_intro",
+      "objective": "desert_objective",
+      "letter": "desert_letter",
+      "hero_rescue": "camel_rescue",
+      "ability_guidance": "camel_ability_guide",
+      "treasure": "desert_treasure_story",
+      "transition": "desert_transition"
+    },
+    "final_castle": {
+      "introduction": "castle_intro",
+      "objective": "castle_objective",
+      "mixed_recognition": "castle_mixed_success",
+      "achievement": "world_complete"
+    }
+  },
   "clips": {
     "welcome": {
       "text": "שלום גיא! בוא נמצא אותיות ונאסוף מטבעות!",
@@ -147,6 +184,87 @@
     },
     "collection": {
       "text": "הנה האוצרות שלך! נוגעים בחבר כדי לשמוע את השם שלו."
+    },
+    "forest_intro": {
+      "text": "בָּרוּךְ הַבָּא לַיַּעַר הַקָּסוּם! שְׁלוֹשָׁה חֲבֵרִים צְרִיכִים עֶזְרָה. עֲקֹב אַחֲרֵי הַכּוֹכָבִים."
+    },
+    "forest_objective": {
+      "text": "חַפֵּשׂ אֶת הָאַרְיֵה, וְנִלְמַד אֵיזוֹ אוֹת מַתְחִילָה אֶת שְׁמוֹ."
+    },
+    "forest_letter": {
+      "text": "זֹאת הָאוֹת אָלֶף. אָלֶף כְּמוֹ אַרְיֵה."
+    },
+    "forest_rescue": {
+      "text": "כָּל הַכָּבוֹד! זִהִיתָ אָלֶף. הָאַרְיֵה מִצְטָרֵף לַמַּסָּע שֶׁלָּנוּ."
+    },
+    "lion_ability_guide": {
+      "text": "הָאַרְיֵה עוֹזֵר לָנוּ לְנַצֵּחַ אֶת הַשּׁוֹמֵר וְלִפְתֹּחַ אֶת הַדֶּרֶךְ."
+    },
+    "upgrade_ready": {
+      "text": "אָסַפְתָּ מַסְפִּיק כּוֹכָבִים! אֶפְשָׁר לְחַזֵּק אֶת הָאַרְיֵה שֶׁלְּךָ."
+    },
+    "upgrade_applied": {
+      "text": "כָּל הַכָּבוֹד! הָאַרְיֵה שֶׁלְּךָ הִתְחַזֵּק."
+    },
+    "guardian_win": {
+      "text": "הַשּׁוֹמֵר נִרְגַּע, וְהַדֶּרֶךְ הָלְאָה פְּתוּחָה!"
+    },
+    "forest_transition": {
+      "text": "בּוֹא נַעֲקֹב אַחֲרֵי הַבַּלּוֹן אֶל הָאִיִּים שֶׁבַּשָּׁמַיִם."
+    },
+    "sky_intro": {
+      "text": "בְּרוּכִים הַבָּאִים לְאִיֵּי הַשָּׁמַיִם! כָּאן נְגַלֶּה אֶת הָאוֹת בֵּית."
+    },
+    "sky_objective": {
+      "text": "מְצָא אֶת הַבַּלּוֹן, וְנִשְׁתַּמֵּשׁ בּוֹ כְּדֵי לְהַגִּיעַ לָאִיִּים הַצָּפִים."
+    },
+    "sky_letter": {
+      "text": "זֹאת הָאוֹת בֵּית. בֵּית כְּמוֹ בַּלּוֹן."
+    },
+    "balloon_rescue": {
+      "text": "הִצְלַחְנוּ! הַבַּלּוֹן מִצְטָרֵף לַחֲבֵרִים שֶׁלָּנוּ."
+    },
+    "balloon_ability_guide": {
+      "text": "נוֹגְעִים בְּכַפְתּוֹר הַבַּלּוֹן כְּדֵי לַעֲלוֹת, וְנוֹחֲתִים בְּעֶדִינוּת עַל הָאִיִּים."
+    },
+    "sky_treasure_story": {
+      "text": "מָצָאנוּ אוֹצָר בַּשָּׁמַיִם! עַכְשָׁיו נַמְשִׁיךְ לַמִּדְבָּר."
+    },
+    "sky_transition": {
+      "text": "הַגֶּמֶל הַחֲבֵר הַשְּׁלִישִׁי מְחַכֶּה לָנוּ בְּמִדְבָּר הָאוֹצָרוֹת."
+    },
+    "desert_intro": {
+      "text": "בְּרוּכִים הַבָּאִים לְמִדְבָּר הָאוֹצָרוֹת! כָּאן מְחַכֶּה הַחָבֵר הַשְּׁלִישִׁי."
+    },
+    "desert_objective": {
+      "text": "חַפֵּשׂ אֶת הַגָּמָל וְנִלְמַד אֶת הָאוֹת גִּימֶל."
+    },
+    "desert_letter": {
+      "text": "זֹאת הָאוֹת גִּימֶל. גִּימֶל כְּמוֹ גָּמָל."
+    },
+    "camel_rescue": {
+      "text": "אֵיזֶה יֹפִי! הַגָּמָל מִצְטָרֵף לַחֲבוּרָה."
+    },
+    "camel_ability_guide": {
+      "text": "נוֹגְעִים בְּכַפְתּוֹר הַגָּמָל כְּדֵי לִרְכֹּב, וְנוֹגְעִים שׁוּב כְּדֵי לָרֶדֶת."
+    },
+    "desert_treasure_story": {
+      "text": "מָצָאנוּ אוֹצָר בַּמִּדְבָּר! עַכְשָׁיו נִפְתַּח לָנוּ הַשַּׁעַר לָאַרְמוֹן."
+    },
+    "desert_transition": {
+      "text": "כָּל הַחֲבֵרִים אִתָּנוּ. בּוֹא נֵלֵךְ לָאַרְמוֹן."
+    },
+    "castle_intro": {
+      "text": "הִגַּעְנוּ לָאַרְמוֹן! נַעֲזֹר לִשְׁלוֹשֶׁת הַחֲבֵרִים וְנִזְכֹּר יַחַד אָלֶף, בֵּית וְגִּימֶל."
+    },
+    "castle_objective": {
+      "text": "בְּחַר אֶת הַחָבֵר שֶׁמַּתְאִים לְכָל אוֹת, וְהַשַּׁעַר יִפָּתַח."
+    },
+    "castle_mixed_success": {
+      "text": "נִפְלָא! זָכַרְתָּ אֶת כָּל שְׁלוֹשֶׁת הָאוֹתִיּוֹת."
+    },
+    "world_complete": {
+      "text": "כָּל הַכָּבוֹד! לָמַדְתָּ שָׁלוֹשׁ אוֹתִיּוֹת וְעָזַרְתָּ לָאַרְיֵה, לַבַּלּוֹן וְלַגָּמָל."
     },
     "lion_find": {
       "text": "זאת האות אָלֶף. איפה האריה?"

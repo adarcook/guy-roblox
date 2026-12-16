@@ -15,6 +15,8 @@ lighting.OutdoorAmbient = Color3.fromHex("b1c4db")
 local island, spawn, eggPrompt, gatePrompt = Island.build(Config)
 Island.decorateEnvironment()
 local coinParts, wordParts = island.Coins:GetChildren(), island.Words:GetChildren()
+local chestFolder = island.Scenery:WaitForChild("TreasureChests")
+local castleGate = island.Scenery:WaitForChild("Castle"):WaitForChild("Gate")
 local firstPickup = Config.coins[1]
 local islandOrigin = island.Coins:FindFirstChild("1").Position
     - Vector3.new(firstPickup[1], 2.25, firstPickup[2])
@@ -57,6 +59,10 @@ local function updatePlayer(player, session)
     player:SetAttribute("GuyCoins", Simulator.coins(state))
     player:SetAttribute("GuyEggs", state.eggs)
     player:SetAttribute("GuyLionLevel", state.lionLevel)
+    player:SetAttribute("GuyBalloonLevel", state.balloonLevel)
+    player:SetAttribute("GuyCamelLevel", state.camelLevel)
+    player:SetAttribute("GuyWorldOneComplete", state.rewards[Config.rewardIds.worldOne] == true)
+    if player:GetAttribute("GuyMounted") == nil then player:SetAttribute("GuyMounted", false) end
 end
 
 local function setAdventure(player, session, active)
@@ -83,14 +89,22 @@ local function join(player)
     session.state.offline = not ok
     player:SetAttribute("GuyAdventure", false)
     player:SetAttribute("GuyGuardianWon", false)
+    player:SetAttribute("GuyMounted", false)
+    castleGate.CanCollide = not session.simulator.rewards[Config.rewardIds.worldOne]
+    castleGate.Transparency = if castleGate.CanCollide then 0 else .7
     player:SetAttribute("GuyFoundAnimal", next(session.simulator.words) ~= nil)
     for id, record in session.simulator.learning do
         if record.completed then player:SetAttribute("GuySolved_" .. id, true) end
     end
     for id in session.simulator.collected do player:SetAttribute("GuyCoin" .. id, true) end
     for id in session.simulator.rewards do player:SetAttribute("GuyStarReward_" .. id, true) end
+    for _, chest in Config.chests do
+        player:SetAttribute("GuyChest_" .. chest.id, session.simulator.rewards[chest.rewardId] == true)
+    end
     player.RespawnLocation = spawn
     player.CharacterAdded:Connect(function(character)
+        if session.mountSeat then session.mountSeat:Destroy(); session.mountSeat = nil end
+        player:SetAttribute("GuyMounted", false)
         local root = character:WaitForChild("HumanoidRootPart")
         local humanoid = character:WaitForChild("Humanoid")
         root.Anchored = session.adventure
@@ -149,6 +163,20 @@ task.spawn(function()
             if math.abs(secretDelta.Y) < 8 and Vector3.new(secretDelta.X, 0, secretDelta.Z).Magnitude <= Config.secretStar.radius then
                 grantStarReward(player, session, Config.rewardIds.secretStar)
             end
+            if Simulator.hasLearned(session.simulator, "balloon") then
+                local skySpec = Config.skyTreasure.position
+                local skyPosition = islandOrigin + Vector3.new(skySpec[1], skySpec[2], skySpec[3])
+                if (position - skyPosition).Magnitude <= 8 then
+                    grantStarReward(player, session, Config.rewardIds.skyTreasure)
+                end
+            end
+            if Simulator.hasLearned(session.simulator, "camel") then
+                local desertSpec = Config.desertTreasure.position
+                local desertPosition = islandOrigin + Vector3.new(desertSpec[1], desertSpec[2], desertSpec[3])
+                if (position - desertPosition).Magnitude <= Config.desertTreasure.radius then
+                    grantStarReward(player, session, Config.rewardIds.desertTreasure)
+                end
+            end
             local visited
             for _, part in ipairs(wordParts) do
                 if padContains(part, position, 10, 10) then
@@ -156,6 +184,16 @@ task.spawn(function()
                     break
                 end
             end
+            local nearbyChest
+            for _, spec in Config.chests do
+                local chestPart = chestFolder:FindFirstChild(spec.id)
+                if chestPart and (chestPart.Position - position).Magnitude <= 8 then
+                    nearbyChest = spec
+                    break
+                end
+            end
+            local castlePosition = islandOrigin + Vector3.new(0, 0, -70)
+            local atCastle = (position - castlePosition).Magnitude <= 9
             local bet = island.Words.balloon
             -- Aleph lies west of Bet; put the encounter on the route between them.
             local arena = bet.Position + Vector3.new(-Config.guardian.offset, 0, 0)
@@ -174,36 +212,161 @@ task.spawn(function()
                     grantStarReward(player, session, Config.rewardIds.guardianVictory)
                 end
             end
+            if visited == "camel" and not Simulator.hasLearned(session.simulator, "balloon") then
+                if os.clock() >= (session.heroGateHintAt or 0) then
+                    session.heroGateHintAt = os.clock() + 4
+                    cue:FireClient(player, "heroLocked", "camel")
+                end
+                session.challenge, session.visited = nil, "camel"
+                continue
+            end
             if visited == "balloon" and not session.battle.won then
                 session.challenge, session.visited = nil, nil
                 continue
             end
-            if visited and visited ~= session.visited then
+            if nearbyChest and not session.simulator.rewards[nearbyChest.rewardId] then
+                if not Simulator.hasLearned(session.simulator, nearbyChest.letter) then
+                    if os.clock() >= (session.chestHintAt or 0) then
+                        session.chestHintAt = os.clock() + 5
+                        cue:FireClient(player, "chestLocked", nearbyChest.letter)
+                    end
+                else
+                    if session.challenge ~= nearbyChest.letter or session.chest ~= nearbyChest.id then
+                        session.challenge, session.chest, session.visited = nearbyChest.letter, nearbyChest.id, nil
+                        cue:FireClient(player, "chest", nearbyChest.id, nearbyChest.letter)
+                    end
+                end
+                continue
+            end
+            if visited and visited ~= session.visited and not Simulator.hasLearned(session.simulator, visited) then
                 session.challenge = visited
+                session.chest = nil
                 cue:FireClient(player, "word", visited)
             end
-            if not visited then session.challenge = nil end
+            if not visited and not nearbyChest and not atCastle then
+                session.challenge, session.chest = nil, nil
+                session.finalActive, session.finalIndex = false, nil
+            end
             session.visited = visited
+
+            if atCastle and not session.simulator.rewards[Config.rewardIds.worldOne] then
+                if Simulator.canEnterCastle(session.simulator) then
+                    if not session.finalActive then
+                        session.finalActive, session.finalIndex = true, 1
+                        session.challenge = "lion"
+                        cue:FireClient(player, "finalQuestion", "lion")
+                    end
+                elseif os.clock() >= (session.castleHintAt or 0) then
+                    session.castleHintAt = os.clock() + 5
+                    local missing = if not Simulator.hasLearned(session.simulator, "lion") then "lion"
+                        elseif not session.simulator.rewards[Config.rewardIds.guardianVictory] then "guardian"
+                        elseif not session.simulator.worldProgress.balloonUsed or not session.simulator.rewards[Config.rewardIds.skyTreasure] then "balloon"
+                        elseif not Simulator.hasLearned(session.simulator, "camel") or not session.simulator.worldProgress.camelRode or not session.simulator.rewards[Config.rewardIds.desertTreasure] then "camel"
+                        else "letters"
+                    cue:FireClient(player, "castleLocked", missing)
+                end
+            end
         end
     end
 end)
 
--- Upgrade purchases use the existing authoritative state and save path.
-local upgradeLion = Instance.new("RemoteEvent")
-upgradeLion.Name = "UpgradeLion"
-upgradeLion.OnServerEvent:Connect(function(player)
+-- Every hero purchase uses the same authoritative star balance and save path.
+local function upgradeHero(player, hero)
     local session = sessions[player]
     local root = activeAvatar(player, session)
-    if not root then return end
-    local level, reason = Simulator.upgradeLion(session.simulator)
+    if not root or hero ~= session.simulator.lastPet then return end
+    local level, reason = Simulator.upgradeHero(session.simulator, hero)
     if level then
         session.version += 1
         updatePlayer(player, session)
         task.defer(save, player, session)
     end
-    cue:FireClient(player, "lionUpgrade", level, reason)
+    cue:FireClient(player, "heroUpgrade", hero, level, reason)
+end
+
+local upgradeLion = Instance.new("RemoteEvent")
+upgradeLion.Name = "UpgradeLion"
+upgradeLion.OnServerEvent:Connect(function(player)
+    upgradeHero(player, "lion")
 end)
 upgradeLion.Parent = shared
+
+local upgradeSelectedHero = Instance.new("RemoteEvent")
+upgradeSelectedHero.Name = "UpgradeHero"
+upgradeSelectedHero.OnServerEvent:Connect(function(player, hero)
+    if type(hero) == "string" then upgradeHero(player, hero) end
+end)
+upgradeSelectedHero.Parent = shared
+
+local heroAbility = Instance.new("RemoteEvent")
+heroAbility.Name = "HeroAbility"
+heroAbility.OnServerEvent:Connect(function(player)
+    local session = sessions[player]
+    local root = activeAvatar(player, session)
+    if not root or os.clock() < (session.abilityReadyAt or 0) then return end
+    local hero = session.simulator.lastPet
+    if not Simulator.hasHero(session.simulator, hero) then return end
+    session.abilityReadyAt = os.clock() + 2.5
+    if hero == "balloon" then
+        root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 62 + (session.simulator.balloonLevel - 1) * 12, root.AssemblyLinearVelocity.Z)
+        session.simulator.worldProgress.balloonUsed = true
+    elseif hero == "camel" then
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            if session.mountSeat and session.mountSeat.Parent then
+                session.mountSeat:Destroy()
+                session.mountSeat = nil
+                humanoid.Sit = false
+                player:SetAttribute("GuyMounted", false)
+                updatePlayer(player, session)
+            else
+                local seat = Instance.new("Seat")
+                seat.Name, seat.Size = "CamelSeat", Vector3.new(2.2, .5, 2.2)
+                seat.CFrame, seat.Transparency = root.CFrame * CFrame.new(0, -1.3, 0), 1
+                seat.CanCollide, seat.CanTouch, seat.Massless = false, false, true
+                seat.Parent = character
+                local weld = Instance.new("WeldConstraint")
+                weld.Part0, weld.Part1, weld.Parent = root, seat, seat
+                session.mountSeat = seat
+                seat:Sit(humanoid)
+                humanoid.WalkSpeed = Simulator.speed(session.simulator) + 8 + (session.simulator.camelLevel - 1) * 2
+                session.simulator.worldProgress.camelRode = true
+                session.version += 1
+                player:SetAttribute("GuySpeed", humanoid.WalkSpeed)
+                player:SetAttribute("GuyMounted", true)
+                task.defer(save, player, session)
+            end
+        end
+    elseif hero == "lion" then
+        -- Lion's practical ability is the faster, automatic guardian attack cadence.
+    else
+        return
+    end
+    cue:FireClient(player, "heroAbility", hero)
+    session.version += 1
+    task.defer(save, player, session)
+end)
+heroAbility.Parent = shared
+
+local selectHero = Instance.new("RemoteEvent")
+selectHero.Name = "SelectHero"
+selectHero.OnServerEvent:Connect(function(player)
+    local session = sessions[player]
+    if not activeAvatar(player, session) then return end
+    local nextHero = Simulator.nextHero(session.simulator, session.simulator.lastPet)
+    if not nextHero or nextHero == session.simulator.lastPet then return end
+    if session.mountSeat then
+        session.mountSeat:Destroy()
+        session.mountSeat = nil
+        player:SetAttribute("GuyMounted", false)
+    end
+    session.simulator.lastPet = nextHero
+    session.version += 1
+    player:SetAttribute("GuyRescuedPet", nextHero)
+    task.defer(save, player, session)
+end)
+selectHero.Parent = shared
 
 eggPrompt.Triggered:Connect(function(player)
     local session = sessions[player]
@@ -231,7 +394,7 @@ answer.Name = "RecognitionAnswer"
 answer.OnServerEvent:Connect(function(player, id, choice)
     local session = sessions[player]
     if not activeAvatar(player, session) or id ~= session.challenge then return end
-    local result = Simulator.answer(session.simulator, id, choice)
+    local result, rewarded = Simulator.answer(session.simulator, id, choice, os.time())
     if result == nil then return end
     session.version += 1
     local discovered = false
@@ -239,15 +402,43 @@ answer.OnServerEvent:Connect(function(player, id, choice)
         discovered = Simulator.discover(session.simulator, id) ~= nil
         session.challenge = nil
         player:SetAttribute("GuySolved_" .. id, true)
-        player:SetAttribute("GuyFoundAnimal", true)
-        if id ~= "balloon" then
+        if session.chest then
+            local chestId = session.chest
+            for _, chest in Config.chests do
+                if chest.id == chestId then
+                    grantStarReward(player, session, chest.rewardId)
+                    player:SetAttribute("GuyChest_" .. chest.id, true)
+                    break
+                end
+            end
+            session.chest = nil
+        else
+            player:SetAttribute("GuyFoundAnimal", true)
             session.simulator.lastPet = id
             player:SetAttribute("GuyRescuedPet", id)
+        end
+        if session.finalActive then
+            session.finalIndex += 1
+            if session.finalIndex <= 3 then
+                local nextLetter = Config.heroes[session.finalIndex]
+                session.challenge = nextLetter
+                task.delay(.8, function()
+                    if player.Parent == Players and session.finalActive then cue:FireClient(player, "finalQuestion", nextLetter) end
+                end)
+            else
+                session.finalActive, session.finalIndex = false, nil
+                session.challenge = nil
+                if Simulator.canCompleteWorldOne(session.simulator) then
+                    castleGate.CanCollide, castleGate.Transparency = false, .7
+                    cue:FireClient(player, "castleComplete")
+                    grantStarReward(player, session, Config.rewardIds.worldOne)
+                end
+            end
         end
         updatePlayer(player, session)
         task.defer(save, player, session)
     end
-    cue:FireClient(player, "answer", result, discovered)
+    cue:FireClient(player, "answer", result, discovered, rewarded)
 end)
 answer.Parent = shared
 

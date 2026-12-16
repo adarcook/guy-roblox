@@ -17,8 +17,12 @@ assert(place.ServerScriptService.Session:IsA("Script"))
 assert(place.Workspace.FallenPartsDestroyHeight == -50)
 print("Compiled",scripts,"packaged scripts")
 
-local lines = require("@lune/serde").decode("json",fs.readFile("voice.json")).clips
+local voiceCatalog = require("@lune/serde").decode("json",fs.readFile("voice.json"))
+local lines = voiceCatalog.clips
 local expected = {home=true, locked=true, collection=true, welcome=true, retry=true, reward=true}
+for _, chapter in voiceCatalog.chapters do
+    for _, key in chapter do expected[key] = true end
+end
 for _,level in levels do
     expected[level.id.."_intro"] = true
     expected[level.id.."_question"] = true
@@ -102,7 +106,7 @@ assert(treeReplacements == 1, "Expected to isolate the Studio-only tree builder"
 local builder = luau.load(builderSource,{
     environment = {
         Vector3=roblox.Vector3, Vector2=roblox.Vector2, CFrame=roblox.CFrame,
-        Color3=roblox.Color3, UDim2=roblox.UDim2, Enum=roblox.Enum,
+        Color3=roblox.Color3, UDim=roblox.UDim, UDim2=roblox.UDim2, Enum=roblox.Enum,
         ColorSequence=roblox.ColorSequence, NumberSequence=roblox.NumberSequence,
         NumberRange=roblox.NumberRange,
         Instance=roblox.Instance, workspace=testWorkspace,
@@ -167,6 +171,34 @@ assert(Simulator.coins(Simulator.merge(Simulator.merge(secret, guardianReward), 
 assert(Simulator.coins(Simulator.restore({collected={["1"]=true}})) == Config.coinReward)
 assert(Simulator.coins(Simulator.restore({rewards={["forged_reward"]=true}})) == 0)
 print("Passed one-time star rewards, duplicate rejection, save merge and legacy balance")
+
+-- Educational treasure rewards are whitelisted, one-time and retained across restore.
+for _, chest in Config.chests do
+    local chestState = Simulator.restore(nil)
+    assert(Simulator.answer(chestState, chest.letter, chest.letter, 1000))
+    assert(Simulator.reward(chestState, chest.rewardId))
+    assert(not Simulator.reward(chestState, chest.rewardId))
+    local restoredChest = Simulator.restore(Simulator.merge({}, chestState))
+    assert(not Simulator.reward(restoredChest, chest.rewardId))
+end
+
+-- Castle entry requires all three learning and ability/region milestones.
+local finale = Simulator.restore(nil)
+assert(not Simulator.canEnterCastle(finale) and not Simulator.canCompleteWorldOne(finale))
+for _, letter in Config.heroes do assert(Simulator.answer(finale, letter, letter, 1000)) end
+for _, rewardId in {Config.rewardIds.guardianVictory, Config.rewardIds.skyTreasure, Config.rewardIds.desertTreasure} do
+    assert(Simulator.reward(finale, rewardId))
+end
+finale.worldProgress.balloonUsed, finale.worldProgress.camelRode = true, true
+assert(Simulator.canEnterCastle(finale) and Simulator.canCompleteWorldOne(finale))
+assert(Simulator.reward(finale, Config.rewardIds.worldOne))
+assert(not Simulator.reward(finale, Config.rewardIds.worldOne))
+local restoredFinale = Simulator.restore(Simulator.merge({}, finale))
+assert(Simulator.canEnterCastle(restoredFinale) and restoredFinale.rewards[Config.rewardIds.worldOne])
+print("Passed educational chest rewards and three-hero castle requirements")
+assert(Simulator.answer(sim, "lion", "lion"))
+assert(Simulator.answer(sim, "camel", "camel"))
+reward += 2 * Config.learningReward
 local initialSpeed = Simulator.speed(sim)
 local boosts, spent = 0, 0
 for _, egg in Config.eggs do
@@ -204,13 +236,20 @@ assert(Simulator.answer(learning, "lion", "unknown") == nil)
 assert(Simulator.answer(learning, "invalid", "camel") == nil)
 assert(Simulator.answer(learning, "lion", "camel") == false)
 assert(learning.learning.lion.attempts == 1 and not learning.learning.lion.firstCorrect)
-assert(Simulator.answer(learning, "lion", "lion") == true)
+local correct, paid = Simulator.answer(learning, "lion", "lion", 100)
+assert(correct and paid)
 assert(learning.learning.lion.attempts == 2 and learning.learning.lion.completed)
-assert(Simulator.answer(learning, "lion", "lion") == true)
+correct, paid = Simulator.answer(learning, "lion", "lion", 101)
+assert(correct and not paid)
+assert(Simulator.coins(learning) == Config.wordReward + Config.learningReward)
+correct, paid = Simulator.answer(learning, "lion", "lion", 100 + Config.repeatLearningCooldown)
+assert(correct and paid)
 assert(Simulator.coins(learning) == Config.wordReward + 2 * Config.learningReward)
 local restoredLearning = Simulator.restore(Simulator.merge({}, learning))
 assert(restoredLearning.learning.lion.completed and not restoredLearning.learning.lion.firstCorrect)
-assert(restoredLearning.learning.lion.attempts == 3 and Simulator.coins(restoredLearning) == Simulator.coins(learning))
+assert(restoredLearning.learning.lion.attempts == 4 and Simulator.coins(restoredLearning) == Simulator.coins(learning))
+correct, paid = Simulator.answer(restoredLearning, "lion", "lion", 101 + Config.repeatLearningCooldown)
+assert(correct and not paid) -- The repeat cooldown survives save and restore.
 local first = Simulator.restore({words={camel=true}})
 assert(Simulator.answer(first, "camel", "camel") and first.learning.camel.firstCorrect)
 local fresh = Simulator.restore(nil)
@@ -219,8 +258,9 @@ assert(Simulator.coins(fresh) == 0 and not fresh.words.lion)
 assert(Simulator.answer(fresh, "lion", "lion") == true)
 assert(Simulator.discover(fresh, "lion") == "lion")
 assert(Simulator.coins(fresh) == Config.learningReward + Config.wordReward)
-assert(Simulator.answer(fresh, "lion", "lion") == true and Simulator.discover(fresh, "lion") == nil)
-assert(Simulator.coins(fresh) == 2 * Config.learningReward + Config.wordReward)
+correct, paid = Simulator.answer(fresh, "lion", "lion", 500)
+assert(correct and not paid and Simulator.discover(fresh, "lion") == nil)
+assert(Simulator.coins(fresh) == Config.learningReward + Config.wordReward)
 print("Passed recognition validation, retries, rewards and persistence")
 
 local incomplete = Simulator.restore({words={lion=true}, learning={lion={attempts=10, completed=false, firstCorrect=false}}})
@@ -230,7 +270,7 @@ assert(Simulator.coins(combined) == Config.wordReward + 2 * Config.learningRewar
 
 local petSave = Simulator.restore({lastPet="lion"})
 assert(Simulator.merge({}, petSave).lastPet == "lion")
-assert(Simulator.restore({lastPet="balloon"}).lastPet == nil)
+assert(Simulator.restore({lastPet="balloon"}).lastPet == "balloon")
 
 -- Guardian: bought pets do not substitute for letter learning; no instant win.
 local hero = Simulator.restore(nil)
@@ -282,11 +322,13 @@ local spentSaved = Simulator.restore(savedWithProgress)
 assert(spentSaved.collected['1'] and spentSaved.words.lion and spentSaved.learning.lion.completed)
 assert(spentSaved.lionLevel == 2 and Simulator.coins(spentSaved) == Simulator.coins(savedWithProgress))
 local maxed = Simulator.restore(nil)
-assert(Simulator.answer(maxed, "lion", "lion"))
+assert(Simulator.answer(maxed, "lion", "lion", 1000 - Config.repeatLearningCooldown))
 for i = 1, #Config.coins do assert(Simulator.collect(maxed, tostring(i))) end
 assert(Simulator.reward(maxed, Config.rewardIds.secretStar))
 assert(Simulator.reward(maxed, Config.rewardIds.guardianVictory))
-for _ = 1, 20 do assert(Simulator.answer(maxed, "lion", "lion")) end
+for repeatIndex = 1, 20 do
+    assert(Simulator.answer(maxed, "lion", "lion", 1000 + (repeatIndex - 1) * Config.repeatLearningCooldown))
+end
 local maxCost = 0
 for i = 2, #Config.lionUpgrades do maxCost += Config.lionUpgrades[i].cost end
 assert(Simulator.coins(maxed) >= maxCost)
@@ -294,3 +336,63 @@ for level = 2, #Config.lionUpgrades do assert(Simulator.upgradeLion(maxed) == le
 assert(Simulator.upgradeLion(maxed) == nil)
 assert(Simulator.guardianInterval(maxed) < Simulator.guardianInterval(Simulator.restore(nil)))
 print("Passed lion upgrade costs, unlock, battle speed and persistence")
+
+-- Hero ownership and purchases remain gated by recognition of that hero's letter.
+local heroes = Simulator.restore(nil)
+assert(Simulator.nextHero(heroes, nil) == nil)
+for i = 1, 6 do assert(Simulator.collect(heroes, tostring(i))) end
+assert(not Simulator.hasHero(heroes, "lion"))
+local lockedLion = Simulator.hatch(heroes)
+assert(lockedLion == nil and heroes.eggs == 0)
+assert(Simulator.answer(heroes, "lion", "lion"))
+assert(Simulator.hasHero(heroes, "lion"))
+assert(Simulator.nextHero(heroes, nil) == "lion")
+assert(Simulator.hatch(heroes) == "lion")
+assert(not Simulator.hasHero(heroes, "balloon") and not Simulator.hasHero(heroes, "camel"))
+assert(Simulator.answer(heroes, "balloon", "balloon"))
+assert(Simulator.hasHero(heroes, "balloon"))
+assert(Simulator.nextHero(heroes, "lion") == "balloon")
+heroes.lastPet = "balloon"
+assert(Simulator.restore(heroes).lastPet == "balloon")
+assert(not Simulator.hasHero(Simulator.restore(heroes), "camel"))
+assert(Simulator.answer(heroes, "camel", "camel"))
+assert(Simulator.nextHero(heroes, "balloon") == "camel")
+print("Passed recognition-gated hero ownership and saved balloon selection")
+
+-- Every selectable hero uses the shared authoritative purchase and save path.
+local heroUpgrades = Simulator.restore(nil)
+assert(Simulator.upgradeHero(heroUpgrades, "balloon") == nil)
+assert(Simulator.answer(heroUpgrades, "balloon", "balloon"))
+assert(Simulator.discover(heroUpgrades, "balloon"))
+assert(Simulator.upgradeHero(heroUpgrades, "balloon") == nil) -- The earned letter alone is not enough stars.
+for i = 1, 5 do assert(Simulator.collect(heroUpgrades, tostring(i))) end
+local balloonBalance = Simulator.coins(heroUpgrades)
+local balloonLevel, balloonReason = Simulator.upgradeHero(heroUpgrades, "balloon")
+assert(balloonLevel == 2)
+assert(Simulator.coins(heroUpgrades) == balloonBalance - Config.heroUpgrades.balloon[2].cost)
+assert(Simulator.upgradeHero(heroUpgrades, "balloon") == nil) -- Cannot purchase level 2 twice.
+local balloonRestore = Simulator.restore(heroUpgrades)
+assert(balloonRestore.balloonLevel == 2 and Simulator.coins(balloonRestore) == Simulator.coins(heroUpgrades))
+
+local allHeroLevels = Simulator.restore(nil)
+assert(Simulator.answer(allHeroLevels, "balloon", "balloon"))
+assert(Simulator.answer(allHeroLevels, "camel", "camel"))
+assert(Simulator.discover(allHeroLevels, "balloon"))
+assert(Simulator.discover(allHeroLevels, "camel"))
+for i = 1, #Config.coins do assert(Simulator.collect(allHeroLevels, tostring(i))) end
+for _, rewardId in pairs(Config.rewardIds) do assert(Simulator.reward(allHeroLevels, rewardId)) end
+for hero, upgradesForHero in Config.heroUpgrades do
+    for level = 2, #upgradesForHero do
+        local before = Simulator.coins(allHeroLevels)
+        assert(Simulator.upgradeHero(allHeroLevels, hero) == level)
+        assert(Simulator.coins(allHeroLevels) == before - upgradesForHero[level].cost)
+    end
+    assert(Simulator.upgradeHero(allHeroLevels, hero) == nil)
+end
+local restoredHeroLevels = Simulator.restore(allHeroLevels)
+for hero, upgradesForHero in Config.heroUpgrades do
+    assert(restoredHeroLevels[hero .. "Level"] == #upgradesForHero)
+end
+assert(Simulator.merge({}, allHeroLevels).camelLevel == #Config.heroUpgrades.camel)
+assert(Simulator.upgradeHero(allHeroLevels, "unknown") == nil)
+print("Passed balloon and camel upgrade affordability, deductions, maximums, and persistence")

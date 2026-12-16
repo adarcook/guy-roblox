@@ -239,8 +239,10 @@ function Island.build(config)
             part(castle, "Window", "8bd9f5", point(x, y, z + diameter / 2 + .3), Vector(2, 3.5, .2), false, nil, Enum.Material.Neon)
         end
     end
-    part(castle, "Keep", stone, point(0, 13, -82), Vector(30, 26, 10), false, nil, Enum.Material.Brick)
-    tower(0, -84, 34, 11)
+    part(castle, "Courtyard", "bdad8d", point(0, .12, -82), Vector(27, .24, 12), true, nil, Enum.Material.Marble)
+    part(castle, "RearWall", stone, point(0, 8, -89), Vector(30, 16, 1.5), true, nil, Enum.Material.Brick)
+    part(castle, "InnerWallLeft", stone, point(-14.3, 8, -82), Vector(1.5, 16, 12), true, nil, Enum.Material.Brick)
+    part(castle, "InnerWallRight", stone, point(14.3, 8, -82), Vector(1.5, 16, 12), true, nil, Enum.Material.Brick)
     for _, side in {-1, 1} do
         tower(side * 19, -79, 23, 10)
         part(castle, "Wall", stone, point(side * 10, 8, -76), Vector(15, 16, 4), false)
@@ -310,6 +312,50 @@ function Island.build(config)
             plate(map, "DiscoveryStone", "a986d1", x + side * 3.7, .6, z + 1.4, .84, 1.2, .84)
         end
     end
+
+    -- Low, broad stepping islands make Bet's balloon ability immediately useful.
+    local sky = group(map, "SkyIslands")
+    for _, spec in {{14, 8, -45, 12}, {23, 14, -51, 11}, {31, 20, -56, 12}, {41, 15, -61, 13}} do
+        local island = part(sky, "FloatingIsland", "b5a4e6", point(spec[1], spec[2], spec[3]), Vector(spec[4], 2, 9), true, nil, Enum.Material.Slate)
+        island.TopSurface, island.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+        part(sky, "IslandGrass", "86c66f", point(spec[1], spec[2] + 1.1, spec[3]), Vector(spec[4] - 1, .28, 8), true, nil, Enum.Material.Grass)
+    end
+
+    local chests = group(map, "TreasureChests")
+    for _, spec in config.chests do
+        local chest = part(chests, spec.id, "d58b4f", point(spec.position[1], spec.position[2], spec.position[3]), Vector(3.5, 2.3, 2.5), true, nil, Enum.Material.Wood)
+        chest:SetAttribute("Letter", spec.letter)
+        chest:SetAttribute("RewardId", spec.rewardId)
+        part(chests, "ChestBand", "ffd36e", chest.Position + Vector(0, .1, 0), Vector(3.7, .35, 2.7), false, nil, Enum.Material.Metal)
+        part(chests, spec.id .. "_Lid", "e5ad5e", chest.Position + Vector(0, 1.2, 0), Vector(3.6, .5, 2.6), false, nil, Enum.Material.Wood)
+        local prompt = Instance.new("BillboardGui")
+        prompt.Name, prompt.Size, prompt.StudsOffset, prompt.AlwaysOnTop = "ChestHint", UDim2.fromOffset(180, 42), Vector(0, 2.2, 0), true
+        prompt.Parent = chest
+        local text = Instance.new("TextLabel")
+        text.Size, text.BackgroundTransparency, text.BackgroundColor3 = UDim2.fromScale(1, 1), .12, Color3.fromHex("674a91")
+        text.Text, text.TextScaled, text.Font, text.TextColor3 = "⭐  אוצר!", true, Enum.Font.GothamBold, Color3.fromHex("ffffff")
+        text.Parent = prompt
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius, corner.Parent = UDim.new(0, 12), text
+    end
+
+    local oasis = group(map, "DesertOasis")
+    plate(oasis, "OasisWater", "4ec5d8", 70, .12, -65, 15, .24, 11).Material = Enum.Material.Glass
+    for i = 1, 5 do
+        local x = 65 + i * 2.5
+        part(oasis, "OasisPalm", "79543b", point(x, 2.3, -70 - (i % 2) * 2), Vector(.6, 4.6, .6), false)
+        part(oasis, "PalmFrond", "53a65e", point(x, 4.7, -70 - (i % 2) * 2), Vector(4.2, .4, 1), false, Enum.PartType.Ball)
+    end
+    for i = 1, 6 do
+        local x, z = 56 + i * 6, -49 - (i % 3) * 9
+        local dune = part(map, "SandDune", "e4c77c", point(x, 1.2, z), Vector(18, 3.2, 13), false, Enum.PartType.Ball, Enum.Material.Sand)
+        dune.Transparency = .08
+    end
+    local desertStar = part(map, "DesertTreasure", "ffe05b", point(config.desertTreasure.position[1], config.desertTreasure.position[2], config.desertTreasure.position[3]), Vector(2.2, 2.2, 2.2), false, Enum.PartType.Ball, Enum.Material.Neon)
+    desertStar.CanQuery = false
+    desertStar:SetAttribute("RewardId", config.rewardIds.desertTreasure)
+    local gate = castle:FindFirstChild("Gate")
+    if gate then gate:SetAttribute("RewardGate", config.rewardIds.worldOne) end
 
     local nest = plate(map, "Nest", "a876a0", 43, .45, 16, 12, .9, 11)
     for i, color in {"ffdf8f", "b79aff", "82e4d8"} do

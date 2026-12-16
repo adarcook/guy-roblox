@@ -90,6 +90,17 @@ class VoiceTests(unittest.TestCase):
         self.assertFalse(self.recipe["normalize_text"])
         self.assertEqual(self.recipe["subtype"], "PCM_16")
 
+    def test_world_one_chapters_reference_narration_events(self):
+        chapters = self.data["chapters"]
+        self.assertEqual(set(chapters), {"forest", "sky_islands", "treasure_desert", "final_castle"})
+        for events in chapters.values():
+            self.assertTrue(events)
+            self.assertTrue(all(clip in self.data["clips"] for clip in events.values()))
+        self.assertIn("letter", chapters["forest"])
+        self.assertIn("hero_rescue", chapters["sky_islands"])
+        self.assertIn("ability_guidance", chapters["treasure_desert"])
+        self.assertIn("mixed_recognition", chapters["final_castle"])
+
     def test_cache_identity_and_invalidation(self):
         engine = Mock(side_effect=fake_engine)
         key = self.pending

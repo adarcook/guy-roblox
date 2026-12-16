@@ -17,6 +17,7 @@ import wave
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "voice.json"
 VOICES = ROOT / "src/client/Voices.luau"
+CHAPTERS = ROOT / "src/client/NarrationChapters.luau"
 KEY = r"[a-z][a-z0-9_]{0,63}"
 SHA = r"[a-f0-9]{64}"
 ASSET = r"[1-9][0-9]*"
@@ -44,9 +45,10 @@ def number(value, lower, upper):
 
 def catalog(raw):
     data = json.loads(raw, object_pairs_hook=unique)
-    if not isinstance(data, dict) or data.keys() != {"synthesis", "clips"}:
-        raise ValueError("Expected synthesis and clips")
+    if not isinstance(data, dict) or data.keys() != {"synthesis", "chapters", "clips"}:
+        raise ValueError("Expected synthesis, chapters and clips")
     recipe, clips = data["synthesis"], data["clips"]
+    chapters = data["chapters"]
     if not isinstance(recipe, dict) or recipe.keys() != RECIPE_FIELDS:
         raise ValueError("Invalid synthesis settings")
     if not (
@@ -71,6 +73,15 @@ def catalog(raw):
         raise ValueError("Invalid synthesis value")
     if not isinstance(clips, dict) or not 1 <= len(clips) <= 100:
         raise ValueError("Invalid clips")
+    expected_chapters = {"forest", "sky_islands", "treasure_desert", "final_castle"}
+    if not isinstance(chapters, dict) or set(chapters) != expected_chapters:
+        raise ValueError("Invalid World 1 chapters")
+    for chapter, events in chapters.items():
+        if not isinstance(events, dict) or not events:
+            raise ValueError(f"Invalid chapter events: {chapter}")
+        for event, clip_id in events.items():
+            if not match(KEY, event) or not isinstance(clip_id, str) or clip_id not in clips:
+                raise ValueError(f"Invalid narration reference: {chapter}.{event}")
     asset_hashes = {}
     for key, clip in clips.items():
         if not match(KEY, key) or not isinstance(clip, dict) or clip.keys() - {"text", "phonemes", "approval"}:
@@ -208,6 +219,17 @@ def mapping(data):
     ])
 
 
+def chapter_mapping(data):
+    lines = ["-- Generated from voice.json by scripts/voice.py --sync-map.", "return {"]
+    for chapter, events in data["chapters"].items():
+        lines.append(f'    ["{chapter}"] = {{')
+        for event, clip in events.items():
+            lines.append(f'        ["{event}"] = "{clip}",')
+        lines.append("    },")
+    lines.extend(["}", ""])
+    return "\n".join(lines)
+
+
 def serialize(data):
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
@@ -216,23 +238,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--id", action="append", help="Select a clip. Repeat for several clips.")
     parser.add_argument("--level", help="Select the four legacy adventure cues.")
+    parser.add_argument("--chapter", help="Select every narration clip referenced by a World 1 chapter.")
     parser.add_argument("--upload", action="store_true")
     parser.add_argument("--watch", action="store_true")
     parser.add_argument("--sync-map", action="store_true", help="Write the runtime map from the catalog only.")
     args = parser.parse_args()
     data = catalog(CATALOG.read_bytes())
     if args.sync_map:
-        if args.id or args.level or args.upload or args.watch:
+        if args.id or args.level or args.chapter or args.upload or args.watch:
             parser.error("--sync-map must be used on its own")
         VOICES.write_text(mapping(data), encoding="utf8")
+        CHAPTERS.write_text(chapter_mapping(data), encoding="utf8")
         return
-    if args.id and args.level:
-        parser.error("Choose --id or --level")
+    if sum(bool(value) for value in (args.id, args.level, args.chapter)) > 1:
+        parser.error("Choose --id, --level or --chapter")
     keys = list(dict.fromkeys(args.id or []))
     if args.level:
         keys = [key for key in data["clips"] if key.rpartition("_")[0] == args.level]
         if not keys:
             parser.error("Unknown level")
+    if args.chapter:
+        if args.chapter not in data["chapters"]:
+            parser.error("Unknown chapter")
+        keys = list(dict.fromkeys(data["chapters"][args.chapter].values()))
     if any(key not in data["clips"] for key in keys):
         parser.error("Unknown narration ID")
     if args.upload and not keys:
@@ -258,6 +286,7 @@ def main():
         if upload:
             (cache / "voice.staged.json").write_text(serialize(staged), encoding="utf8")
             (cache / "Voices.luau").write_text(mapping(staged), encoding="utf8")
+            (cache / "NarrationChapters.luau").write_text(chapter_mapping(staged), encoding="utf8")
 
 
 if __name__ == "__main__":

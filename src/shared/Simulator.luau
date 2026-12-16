@@ -24,6 +24,10 @@ function Simulator.coins(state)
     for _, record in state.learning do if record.completed then balance += Config.learningReward * (1 + record.repeats) end end
     for i = 1, state.eggs do balance -= Config.eggs[i].cost end
     for i = 2, state.lionLevel do balance -= Config.lionUpgrades[i].cost end
+    for hero, upgrades in Config.heroUpgrades do
+        local level = state[hero .. "Level"] or 1
+        for i = 2, level do balance -= upgrades[i].cost end
+    end
     return balance
 end
 
@@ -36,14 +40,23 @@ function Simulator.restore(saved)
         words = knownSet(saved.words, Config.words),
         eggs = 0,
         lionLevel = 1,
+        balloonLevel = 1,
+        camelLevel = 1,
         learning = {},
-        lastPet = if saved.lastPet == "lion" or saved.lastPet == "camel" then saved.lastPet else nil,
+        worldProgress = knownSet(saved.worldProgress, Config.worldProgress),
+        lastPet = if saved.lastPet == "lion" or saved.lastPet == "balloon" or saved.lastPet == "camel" then saved.lastPet else nil,
     }
     if type(saved.learning) == "table" then
         for id in Config.words do
             local record = saved.learning[id]
             if type(record) == "table" then
-                state.learning[id] = {attempts = count(record.attempts, 10000), firstCorrect = record.firstCorrect == true, completed = record.completed == true, repeats = count(record.repeats, 1000000)}
+                state.learning[id] = {
+                    attempts = count(record.attempts, 10000),
+                    firstCorrect = record.firstCorrect == true,
+                    completed = record.completed == true,
+                    repeats = count(record.repeats, 1000000),
+                    repeatReadyAt = count(record.repeatReadyAt, 9007199254740991),
+                }
             end
         end
     end
@@ -56,6 +69,14 @@ function Simulator.restore(saved)
         for i = 2, count(saved.lionLevel, #Config.lionUpgrades) do
             if Simulator.coins(state) < Config.lionUpgrades[i].cost then break end
             state.lionLevel = i
+        end
+    end
+    for hero, upgrades in Config.heroUpgrades do
+        if Simulator.hasLearned(state, hero) then
+            for i = 2, count(saved[hero .. "Level"], #upgrades) do
+                if Simulator.coins(state) < upgrades[i].cost then break end
+                state[hero .. "Level"] = i
+            end
         end
     end
     return state
@@ -78,14 +99,33 @@ function Simulator.merge(old, earned)
             prior.attempts = math.max(prior.attempts, record.attempts)
             prior.completed = prior.completed or record.completed
             prior.repeats = math.max(prior.repeats, record.repeats)
+            prior.repeatReadyAt = math.max(prior.repeatReadyAt or 0, record.repeatReadyAt or 0)
             prior.firstCorrect = prior.firstCorrect and record.firstCorrect
         end
     end
     result.lastPet = earned.lastPet or result.lastPet
+    for id in earned.worldProgress do result.worldProgress[id] = true end
     result.training = math.max(result.training, earned.training)
     result.eggs = math.max(result.eggs, earned.eggs)
     result.lionLevel = math.max(result.lionLevel, earned.lionLevel)
+    for hero in Config.heroUpgrades do result[hero .. "Level"] = math.max(result[hero .. "Level"], earned[hero .. "Level"]) end
     return Simulator.restore(result)
+end
+
+function Simulator.canEnterCastle(state)
+    return Simulator.hasLearned(state, "lion")
+        and Simulator.hasLearned(state, "balloon")
+        and Simulator.hasLearned(state, "camel")
+        and state.rewards[Config.rewardIds.guardianVictory] == true
+        and state.worldProgress.balloonUsed == true
+        and state.rewards[Config.rewardIds.skyTreasure] == true
+        and state.worldProgress.camelRode == true
+        and state.rewards[Config.rewardIds.desertTreasure] == true
+end
+
+function Simulator.canCompleteWorldOne(state)
+    if not Simulator.canEnterCastle(state) or state.rewards[Config.rewardIds.worldOne] then return false end
+    return true
 end
 
 function Simulator.speed(state)
@@ -121,27 +161,58 @@ function Simulator.discover(state, id)
     return id
 end
 
-function Simulator.answer(state, id, choice)
+function Simulator.answer(state, id, choice, now)
     if type(id) ~= "string" or not Config.words[id] or type(choice) ~= "string" or not Config.words[choice] then return nil end
     local record = state.learning[id]
     if not record then
-        record = {attempts = 0, firstCorrect = false, completed = false, repeats = 0}
+        record = {attempts = 0, firstCorrect = false, completed = false, repeats = 0, repeatReadyAt = 0}
         state.learning[id] = record
     end
     record.attempts = math.min(record.attempts + 1, 10000)
     local correct = choice == id
     if record.attempts == 1 then record.firstCorrect = correct end
+    local rewarded = correct and not record.completed
     if correct then
-        if record.completed then record.repeats = math.min(record.repeats + 1, 1000000) end
+        now = if type(now) == "number" then now else os.time()
+        if not record.completed then
+            record.repeatReadyAt = now + Config.repeatLearningCooldown
+        else
+            if now >= (record.repeatReadyAt or 0) and record.repeats < 1000000 then
+                record.repeats += 1
+                record.repeatReadyAt = now + Config.repeatLearningCooldown
+                rewarded = true
+            end
+        end
         record.completed = true
     end
-    return correct
+    return correct, rewarded
 end
 
 -- Only learning the letter unlocks the guardian encounter, not buying an egg.
-function Simulator.hasLion(state)
-    local record = state.learning.lion
+function Simulator.hasLearned(state, id)
+    local record = state.learning[id]
     return record ~= nil and record.completed == true
+end
+
+function Simulator.hasHero(state, id)
+    if type(id) ~= "string" then return false end
+    if Simulator.hasLearned(state, id) or state.lastPet == id then return true end
+    for i = 1, state.eggs do if Config.eggs[i].pet == id then return true end end
+    return false
+end
+
+function Simulator.hasLion(state)
+    return Simulator.hasLearned(state, "lion")
+end
+
+function Simulator.nextHero(state, current)
+    local heroes = Config.heroes
+    local start = table.find(heroes, current) or 0
+    for offset = 1, #heroes do
+        local hero = heroes[(start + offset - 1) % #heroes + 1]
+        if Simulator.hasHero(state, hero) then return hero end
+    end
+    return nil
 end
 
 -- Encounter state is session-local; time and proximity are supplied by the server.
@@ -167,12 +238,23 @@ end
 -- Only learning Aleph grants access. Server checks each purchase and deducts
 -- the price through the single derived balance in Simulator.coins.
 function Simulator.upgradeLion(state)
-    if not Simulator.hasLion(state) then return nil, "locked" end
-    local nextLevel = state.lionLevel + 1
-    local upgrade = Config.lionUpgrades[nextLevel]
+    return Simulator.upgradeHero(state, "lion")
+end
+
+function Simulator.upgradeHero(state, hero)
+    if hero == "lion" then
+        if not Simulator.hasLion(state) then return nil, "locked" end
+    elseif not Simulator.hasHero(state, hero) then
+        return nil, "locked"
+    end
+    local upgrades = if hero == "lion" then Config.lionUpgrades else Config.heroUpgrades[hero]
+    if not upgrades then return nil, "invalid" end
+    local levelKey = hero .. "Level"
+    local nextLevel = state[levelKey] + 1
+    local upgrade = upgrades[nextLevel]
     if not upgrade then return nil, "complete" end
     if Simulator.coins(state) < upgrade.cost then return nil, "short" end
-    state.lionLevel = nextLevel
+    state[levelKey] = nextLevel
     return nextLevel
 end
 
@@ -183,6 +265,7 @@ end
 function Simulator.hatch(state)
     local egg = Config.eggs[state.eggs + 1]
     if not egg then return nil, "complete" end
+    if not Simulator.hasLearned(state, egg.pet) then return nil, "locked" end
     if Simulator.coins(state) < egg.cost then return nil, "short" end
     state.eggs += 1
     return egg.pet

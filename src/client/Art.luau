@@ -252,4 +252,31 @@ function Art.evolveLion(model, level)
     return model
 end
 
+-- Shared hero evolution layers feed cards, previews and the following companion.
+function Art.evolveHero(model, hero, level)
+    if hero == "lion" then return Art.evolveLion(model, level) end
+    if hero == "balloon" then
+        if level >= 2 then
+            ring(model, 0, 2.9, -1.67, 1.72, "ffd36e")
+            ball(model, "ffd36e", 0, 1.1, .08, .55, .48, .5, nil, Enum.PartType.Ball, true)
+        end
+        if level >= 3 then
+            ring(model, 0, 3.2, -1.82, 2.0, "b68cff")
+            ball(model, "fff1a2", -.54, 3.73, .91, .35, .35, .25, nil, Enum.PartType.Ball, true)
+            ball(model, "fff1a2", .54, 3.73, .91, .35, .35, .25, nil, Enum.PartType.Ball, true)
+        end
+    elseif hero == "camel" then
+        if level >= 2 then
+            box(model, "d99c28", -.42, 3.15, -.08, 2.28, .27, 2.05)
+            box(model, "8c55a4", -.42, 3.31, -.06, 1.7, .18, 1.52)
+            for _, side in {-1, 1} do box(model, "ffd36e", side * 1.45, 1.63, -.48, .4, .72, .52) end
+        end
+        if level >= 3 then
+            ball(model, "ffd36e", 1.98, 4.78, .12, .9, .32, .82, nil, Enum.PartType.Ball, true)
+            ball(model, "b68cff", -.42, 3.53, -.08, 1.08, .38, .92, nil, Enum.PartType.Ball, true)
+        end
+    end
+    return model
+end
+
 return Art
