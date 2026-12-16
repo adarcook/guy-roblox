@@ -54,6 +54,45 @@ local function face(m,y,z,spacing)
     end
 end
 
+-- One low-part-count lion model feeds both the recognition card and companion.
+-- Keep the face toward +Z; the follower, upgrade effects and combat all reuse it.
+local function lion(m)
+    ball(m, gold, 0, 1.15, -.12, 2.35, 1.65, 2.65)
+    ball(m, cream, 0, 1.12, .68, 1.55, 1.13, 1.15)
+
+    for _, side in {-1, 1} do
+        ball(m, gold, side * .79, .52, .63, .86, 1.02, .92, rot(0, 0, side * .08))
+        ball(m, "9c4c27", side * .79, .24, .77, .62, .25, .74)
+        ball(m, gold, side * .89, 1.63, -.73, .91, .9, .87)
+        ball(m, "8e4927", side * .89, 1.66, -.29, .56, .53, .53)
+    end
+
+    -- Layered mane and cheeks frame the bright face at card size.
+    ball(m, "d85c24", 0, 2.72, -.05, 3.05, 3.12, 1.8)
+    for i = 1, 10 do
+        local a = (i - 1) * math.pi / 5
+        ball(m, if i % 2 == 0 then "ed762d" else "c95022",
+            1.34 * math.cos(a), 2.71 + 1.38 * math.sin(a), -.02,
+            .66, .68, 1.7)
+    end
+    ball(m, gold, 0, 2.73, .79, 1.82, 1.91, 1.3)
+    for _, side in {-1, 1} do
+        ball(m, "e7a34b", side * .75, 3.69, .54, .55, .53, .56)
+        ball(m, "8e4927", side * .75, 3.7, .79, .31, .3, .2)
+        ball(m, ink, side * .39, 2.98, 1.38, .2, .26, .16)
+        ball(m, "ffffff", side * .43 - .04, 3.04, 1.46, .07, .08, .05)
+        ball(m, cream, side * .37, 2.3, 1.35, .58, .46, .35)
+    end
+    ball(m, cream, 0, 2.4, 1.46, .72, .43, .38)
+    ball(m, ink, 0, 2.57, 1.69, .34, .21, .16)
+    ball(m, "6f352a", 0, 2.17, 1.59, .12, .24, .08)
+
+    -- A curved, tapered tail ends in the dark tuft associated with a lion.
+    ball(m, gold, -1.12, 1.61, -.94, .42, .36, .42, rot(0, 0, -.3))
+    ball(m, gold, -1.42, 1.86, -1.08, .35, .58, .35, rot(0, 0, -.48))
+    ball(m, ink, -1.63, 2.14, -1.14, .39, .44, .4)
+end
+
 local function animal(m,id)
     local lion, elephant = id=="lion", id=="elephant"
     local coat = if lion then gold elseif elephant then "96b6ed" else "a85836"
@@ -112,7 +151,7 @@ end
 function Art.item(parent,id,index)
     local m = Art.model(parent,id)
     if id=="lion" then
-        animal(m,id)
+        lion(m)
     elseif id=="balloon" then
         for i=1,8 do
             box(m,cream,.15*math.sin(i*.78),.17*i,0,.048,.25,.05,rot(0,0,-.51*math.cos(i*.78)))
