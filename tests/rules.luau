@@ -202,3 +202,21 @@ assert(Simulator.coins(combined) == Config.wordReward + 2 * Config.learningRewar
 local petSave = Simulator.restore({lastPet="lion"})
 assert(Simulator.merge({}, petSave).lastPet == "lion")
 assert(Simulator.restore({lastPet="balloon"}).lastPet == nil)
+
+-- Guardian: bought pets do not substitute for letter learning; no instant win.
+local hero = Simulator.restore(nil)
+local battle = {}
+assert(Simulator.guardianStep(hero, battle, true, 0) == "locked")
+hero.eggs = 1
+assert(Simulator.guardianStep(hero, battle, true, 1) == "locked")
+assert(Simulator.answer(hero, "lion", "lion"))
+assert(Simulator.guardianStep(hero, battle, true, 2) == "start")
+assert(Simulator.guardianStep(hero, battle, true, 2.1) == nil)
+Simulator.guardianStep(hero, battle, false, 3)
+assert(Simulator.guardianStep(hero, battle, true, 4) == "start")
+for i = 1, Config.guardian.hits do
+    local event, hits = Simulator.guardianStep(hero, battle, true, 4 + i * (Config.guardian.interval + .01))
+    assert(hits == i and event == (if i == Config.guardian.hits then "won" else "hit"))
+end
+assert(battle.won and Simulator.guardianStep(hero, battle, true, 100) == nil)
+print("Passed guardian learning gate, timing, retreat and victory")
