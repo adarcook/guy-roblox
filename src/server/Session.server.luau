@@ -64,7 +64,7 @@ end
 
 local function join(player)
     if sessions[player] then return end
-    local session = {version = 0, saved = 0, adventure = false}
+    local session = {version = 0, saved = 0, adventure = false, battle = {}}
     sessions[player] = session
     local ok, data = false, nil
     if store then
@@ -136,30 +136,23 @@ task.spawn(function()
                     break
                 end
             end
-            -- Bet is protected regardless of the direction of approach.
-            if visited == "balloon" and not session.guardianWon then
-                session.challenge, session.visited = nil, nil
-                if not Simulator.hasLion(session.simulator) then
-                    if os.clock() >= (session.guardianHintAt or 0) then
-                        session.guardianHintAt = os.clock() + 5
-                        cue:FireClient(player, "guardianLocked")
-                    end
-                else
-                    session.guardianStarted = session.guardianStarted or os.clock()
-                    local hits = math.min(3, math.floor((os.clock() - session.guardianStarted) / .8) + 1)
-                    if hits ~= session.guardianHits then
-                        session.guardianHits = hits
-                        cue:FireClient(player, "guardianHit", hits)
-                    end
-                    if hits == 3 then
-                        session.guardianWon = true
-                        player:SetAttribute("GuyGuardianWon", true)
-                    end
+            local bet = island.Words.balloon
+            local arena = bet.Position + Vector3.new(0, 0, Config.guardian.offset)
+            local nearby = (Vector3.new(position.X, arena.Y, position.Z) - arena).Magnitude <= Config.guardian.radius
+                and math.abs(position.Y - arena.Y) < 8
+            local event, hits = Simulator.guardianStep(session.simulator, session.battle, nearby, os.clock())
+            if event == "locked" or (visited == "balloon" and not session.battle.won and not nearby) then
+                if os.clock() >= (session.guardianHintAt or 0) then
+                    session.guardianHintAt = os.clock() + 5
+                    cue:FireClient(player, if Simulator.hasLion(session.simulator) then "guardianGuide" else "guardianLocked")
                 end
-                continue
+            elseif event then
+                cue:FireClient(player, "guardianBattle", event, hits)
+                if event == "won" then player:SetAttribute("GuyGuardianWon", true) end
             end
-            if visited ~= "balloon" and not session.guardianWon then
-                session.guardianStarted, session.guardianHits = nil, nil
+            if visited == "balloon" and not session.battle.won then
+                session.challenge, session.visited = nil, nil
+                continue
             end
             if visited and visited ~= session.visited then
                 session.challenge = visited
