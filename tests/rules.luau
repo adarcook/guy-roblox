@@ -84,3 +84,84 @@ assert(not Progress.open(levels,other.bag,2))
 local merged = Progress.merge({lion=true},{balloon=true,camel=false})
 assert(merged.lion and merged.balloon and not merged.camel)
 print("Passed",n,"transitions, replay, isolation, save merge and restore")
+
+-- Use Rojo's packaged world builder with Lune's Roblox instances. Roblox
+-- characters, networking, prompts and device input still require Studio.
+local Simulator = require("../src/shared/Simulator")
+local Config = require("../src/shared/SimulatorConfig")
+local testWorkspace = roblox.Instance.new("Workspace")
+local builder = luau.load(place.ServerScriptService.RunningIsland.Source,{
+    environment = {
+        Vector3=roblox.Vector3, Vector2=roblox.Vector2, CFrame=roblox.CFrame,
+        Color3=roblox.Color3, UDim2=roblox.UDim2, Enum=roblox.Enum,
+        Instance=roblox.Instance, workspace=testWorkspace,
+    },
+})()
+local island, spawn, eggs, gate = builder.build(Config)
+assert(island.Parent == testWorkspace and spawn:IsA("SpawnLocation") and spawn.Neutral)
+assert(island.Scenery.Meadow.CanCollide and spawn.Position.Y > island.Scenery.Meadow.Position.Y)
+assert(#island.Coins:GetChildren() == #Config.coins)
+assert(#island.Flags:GetChildren() == #Config.flags)
+assert(#island.Words:GetChildren() == 3)
+assert(eggs:IsA("ProximityPrompt") and eggs.ClickablePrompt and eggs.MaxActivationDistance > 8)
+assert(gate:IsA("ProximityPrompt") and gate.ClickablePrompt and gate.Parent ~= eggs.Parent)
+assert(place.StarterPlayer.StarterPlayerScripts.SimulatorView:IsA("LocalScript"))
+
+local sim = Simulator.restore(nil)
+assert(Simulator.speed(sim) == Config.baseSpeed and Simulator.coins(sim) == 0 and sim.eggs == 0)
+assert(Simulator.hatch(sim) == nil)
+assert(not Simulator.train(sim,2,1))
+assert(not Simulator.train(sim,123,1))
+local flag = Simulator.train(sim,1,1)
+assert(flag == 2 and Simulator.speed(sim) == Config.baseSpeed + 1)
+assert(not Simulator.train(sim,1,flag))
+assert(Simulator.train(sim,2,flag) == 1 and Simulator.speed(sim) == Config.baseSpeed + 2)
+assert(not Simulator.collect(sim,"999") and not Simulator.collect(sim,1) and not Simulator.collect(sim,"01"))
+assert(Simulator.discover(sim,"unknown") == nil)
+for _, level in levels do
+    local id = level.id
+    assert(Config.words[id] and island.Words:FindFirstChild(id) and lines[id].approval)
+    assert(Simulator.discover(sim,id) == id)
+    assert(Simulator.discover(sim,id) == nil)
+end
+assert(Simulator.coins(sim) == 3 * Config.wordReward)
+
+local reward = 3 * Config.wordReward
+for i = 1,#Config.coins do
+    local id = tostring(i)
+    assert(island.Coins:FindFirstChild(id) and Simulator.collect(sim,id))
+    assert(not Simulator.collect(sim,id))
+    reward += Config.coinReward
+end
+assert(Simulator.coins(sim) == reward)
+local initialSpeed = Simulator.speed(sim)
+local boosts, spent = 0, 0
+for _, egg in Config.eggs do
+    assert(lines[egg.pet] and lines[egg.pet].approval)
+    assert(Simulator.hatch(sim) == egg.pet)
+    boosts += egg.boost
+    spent += egg.cost
+    assert(Simulator.speed(sim) == initialSpeed + boosts)
+    assert(Simulator.coins(sim) == reward - spent)
+end
+local extra, result = Simulator.hatch(sim)
+assert(extra == nil and result == "complete" and Simulator.coins(sim) == reward - spent)
+
+local sampled = Simulator.restore(sim)
+assert(sampled ~= sim and sampled.collected ~= sim.collected and sampled.words ~= sim.words)
+assert(Simulator.coins(sampled) == Simulator.coins(sim) and Simulator.speed(sampled) == Simulator.speed(sim))
+local bad = Simulator.restore({training=math.huge, eggs=99, collected={['-1']=true}, words={lion="yes"}})
+assert(Simulator.speed(bad) == Config.baseSpeed + Config.maxTraining and bad.eggs == 0)
+assert(Simulator.coins(bad) == 0 and Simulator.train(bad,1,1) == nil)
+local left = Simulator.restore({collected={["1"]=true,["2"]=true}, training=5})
+local right = Simulator.restore({collected={["2"]=true,["3"]=true}, words={camel=true}, training=2})
+local joined = Simulator.merge(left,right)
+assert(Simulator.coins(joined) == 3 * Config.coinReward + Config.wordReward)
+assert(Simulator.speed(joined) == Config.baseSpeed + 5)
+assert(Simulator.coins(Simulator.merge(joined,right)) == Simulator.coins(joined))
+assert(Simulator.coins(Simulator.merge(Simulator.merge({},sampled),sampled)) == reward - spent)
+assert(Simulator.coins(Simulator.restore({})) == 0)
+local distinct = Simulator.restore({collected={["2"]=true}})
+assert(Simulator.coins(distinct) == Config.coinReward and distinct.eggs == 0)
+print("Built the island in Lune with",#island:GetDescendants(),"instances")
+print("Passed simulator initialization, two flags, coin and word rewards, both eggs and speed boosts, rejection, and save/restore")

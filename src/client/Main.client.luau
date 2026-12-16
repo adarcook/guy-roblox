@@ -1,3 +1,5 @@
+local player = game:GetService("Players").LocalPlayer
+local controls = require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
 local starterGui = game:GetService("StarterGui")
 for _, component in {Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList} do
     pcall(function() starterGui:SetCoreGuiEnabled(component,false) end)
@@ -22,7 +24,7 @@ local function sparkle(x,y)
     ui.stars(x*size.X,y*size.Y)
 end
 local function request(verb,value)
-    if busy then return end
+    if busy or not ui.root.Enabled then return end
     busy = true
     local ok,new,result = pcall(function()
         return rpc:InvokeServer(if state then state.round else 0,verb,value)
@@ -33,12 +35,16 @@ local function request(verb,value)
         task.delay(1,function() request("sync") end)
         return
     end
-    if result=="again" then
+    if verb == "island" then
+        state = new
+    elseif result=="again" then
         ui.prompt.Text = "ננסה יחד שוב!"
         local retry = levels[state.target].id.."_retry"
         audio.play(if audio.has(retry) then retry else clip)
         task.delay(1.2,function()
-            if state.round==new.round then ui.prompt.Text = "איפה ה"..levels[state.target].word.."?" end
+            if ui.root.Enabled and state.round==new.round then
+                ui.prompt.Text = "איפה ה"..levels[state.target].word.."?"
+            end
         end)
     elseif result~="busy" then
         if result=="ok" or result=="reward" then
@@ -61,7 +67,7 @@ local function visibleLevels(redraw)
     for i=first,math.min(first+2,#levels) do rows[i] = levels[i] end
     if #levels>3 then
         ui.button("עוד",.12,.77,.15,.075,"533c91",function()
-            if busy then return end
+            if busy or not ui.root.Enabled then return end
             page = page%math.ceil(#levels/3)+1
             redraw()
         end)
@@ -69,7 +75,7 @@ local function visibleLevels(redraw)
     return rows
 end
 local function collection()
-    if busy then return end
+    if busy or not ui.root.Enabled then return end
     scene.clear()
     ui.title.Text = "האוצרות שלי"
     ui.prompt.Text = "נוגעים בחבר כדי לשמוע שוב"
@@ -116,6 +122,7 @@ draw = function()
             if not open then a.model:ScaleTo(1.35) end
         end
         ui.button("אוסף",.88,.88,.16,.09,"a34076",collection)
+        ui.button("אי הריצה",.12,.88,.20,.09,"16725f",function() request("island") end)
     elseif s.phase=="find" or s.phase=="review" then
         scene.island(l.theme,s.index)
         local target = levels[s.target]
@@ -160,4 +167,20 @@ for i,key in {"music","effects"} do
         if i==2 then audio.feedback(false) end
     end)
 end
-request("sync")
+local function mode()
+    local active = player:GetAttribute("GuyAdventure") == true
+    if ui.root.Enabled == active then return end
+    ui.root.Enabled = active
+    scene.setActive(active)
+    if active then
+        controls:Disable()
+        request("sync")
+    else
+        scene.clear()
+        audio.play(nil)
+        clip = nil
+        controls:Enable()
+    end
+end
+player:GetAttributeChangedSignal("GuyAdventure"):Connect(mode)
+mode()
