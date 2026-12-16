@@ -3,9 +3,13 @@ import hashlib
 import http.client
 import json
 import os
+from pathlib import Path
 import re
 import tempfile
 import uuid
+from urllib.request import urlopen
+
+from roblox_target import PLACE_ID, UNIVERSE_ID
 
 
 def request(route, data=None, content_type=None):
@@ -36,15 +40,37 @@ def create(key, wav, creator):
 
 def record_state(path, data):
     with tempfile.TemporaryDirectory(dir=path.parent) as work:
-        temp = path.__class__(work) / "operation.json"
+        temp = Path(work) / "operation.json"
         temp.write_text(json.dumps(data), encoding="utf8")
         temp.replace(path)
+
+
+def verify_target(owner):
+    # The unauthenticated games endpoint masks private entries. In that case
+    # GUY_OWNER is the operator's Creator Dashboard verification.
+    urls = (
+        f"https://apis.roblox.com/universes/v1/places/{PLACE_ID}/universe",
+        f"https://games.roblox.com/v1/games?universeIds={UNIVERSE_ID}",
+    )
+    with urlopen(urls[0], timeout=15) as response:
+        if str(json.load(response).get("universeId")) != UNIVERSE_ID:
+            raise RuntimeError("Guy Playtest place and universe do not match")
+    with urlopen(urls[1], timeout=15) as response:
+        games = json.load(response)["data"]
+    for game in games:
+        if str(game.get("id")) != UNIVERSE_ID:
+            continue
+        creator = game["creator"]
+        kind = {"User": "userId", "Group": "groupId"}.get(creator["type"])
+        if f"{kind}:{creator['id']}" != owner or str(game["rootPlaceId"]) != PLACE_ID:
+            raise RuntimeError("GUY_OWNER or the root place differs from Roblox's Guy Playtest metadata")
 
 
 def uploader():
     owner = os.environ.get("GUY_OWNER", "")
     if not re.fullmatch("(userId|groupId):[1-9][0-9]*", owner) or not os.environ.get("GUY_ASSET_KEY"):
         raise ValueError("Set GUY_OWNER from the verified Guy Playtest Creator Dashboard and GUY_ASSET_KEY")
+    verify_target(owner)
     kind, number = owner.split(":")
 
     def upload(key, path, approved_hash):

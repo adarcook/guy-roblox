@@ -118,7 +118,7 @@ def current_approval(recipe, clip):
 
 def synthesize(recipe, clip, path):
     adapter = Path(__file__).with_name("bluetts.py")
-    env = {k: v for k, v in os.environ.items() if k not in {"GUY_ASSET_KEY", "ROBLOX_API_KEY"}}
+    env = {k: v for k, v in os.environ.items() if k.upper() not in {"GUY_ASSET_KEY", "ROBLOX_API_KEY"}}
     payload = json.dumps(settings(recipe, clip), ensure_ascii=False).encode("utf8")
     subprocess.run([sys.executable, "-X", "utf8", adapter, path], input=payload,
                    check=True, timeout=180, env=env)

@@ -23,7 +23,7 @@ Use `--id` once per selected clip or omit filters to render the catalog. The wra
 
 ## Roblox audio pilot
 
-Verify in Creator Dashboard that Guy Playtest, universe `10788254967`, uses the intended user or group creator. Roblox's place lookup confirmed that place `118015300151543` belongs to this universe. Its unauthenticated games response hid the creator. Use the Dashboard to verify the creator ID, key scope, usage rights, remaining upload quota and the ability to grant experience access before submitting any audio.
+Verify in Creator Dashboard that Guy Playtest, universe `10788254967`, uses the intended user or group creator. Roblox's place lookup confirmed that place `118015300151543` belongs to this universe. The upload adapter checks that link again and checks the creator when the public API exposes it. The private game's unauthenticated response hid the creator, so set GUY_OWNER only after confirming the creator in the Dashboard. Use the Dashboard to verify the creator ID, key scope, usage rights, remaining upload quota and the ability to grant experience access before submitting any audio.
 
 The pinned [BlueTTS bundle](https://huggingface.co/notmax123/BlueTTS2.5-onnx) attributes voice 6209 to LibriTTS-R. Record the applicable terms and attribution for the pinned model and voice before uploading. Check the current private audio requirements, import quota and experience permission controls in [Audio assets](https://create.roblox.com/docs/audio/assets) and the [Assets API guide](https://create.roblox.com/docs/cloud/guides/usage-assets).
 

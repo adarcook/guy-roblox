@@ -165,7 +165,8 @@ class VoiceTests(unittest.TestCase):
 
     @patch.dict(os.environ, GUY_OWNER="userId:1", GUY_ASSET_KEY="fake")
     @patch("voice_assets.request")
-    def test_resume_and_deduplicate_by_bytes(self, request):
+    @patch("voice_assets.verify_target")
+    def test_resume_and_deduplicate_by_bytes(self, target, request):
         key = self.pending
         self.fixture_approval(key)
         self.data["clips"]["alias"] = copy.deepcopy(self.data["clips"][key])
@@ -188,7 +189,8 @@ class VoiceTests(unittest.TestCase):
 
     @patch.dict(os.environ, GUY_OWNER="groupId:2", GUY_ASSET_KEY="fake")
     @patch("voice_assets.request", side_effect=TimeoutError)
-    def test_unknown_post_never_retried(self, request):
+    @patch("voice_assets.verify_target")
+    def test_unknown_post_never_retried(self, target, request):
         self.fixture_approval(self.pending)
         for error in (TimeoutError, RuntimeError):
             with self.assertRaises(error):
@@ -201,11 +203,32 @@ class VoiceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid Roblox audio ID"):
             voice.render(self.data, self.cache, [key], upload=lambda k, p, h: "0")
         with patch.dict(os.environ, GUY_OWNER="userId:1", GUY_ASSET_KEY="fake"), \
+             patch("voice_assets.verify_target"), \
              patch("voice_assets.request", side_effect=[
                  {"path": "operations/x"}, {"done": True, "response": {"assetType": "Audio", "assetId": "123"}},
                  {"moderationResult": {"moderationState": "Rejected"}}]):
             with self.assertRaisesRegex(RuntimeError, "Rejected"):
                 voice.render(self.data, self.cache, [key], upload=assets.uploader())
+
+    @patch("voice_assets.urlopen")
+    def test_playtest_target_and_visible_creator_are_checked(self, get):
+        def response(data):
+            return io.BytesIO(json.dumps(data).encode())
+
+        correct = {"universeId": 10788254967}
+        hidden = {"data": [{"id": 0, "creator": {"id": 0, "type": "User"}}]}
+        public = {"data": [{"id": 10788254967, "rootPlaceId": 118015300151543,
+                            "creator": {"id": 1, "type": "User"}}]}
+        get.side_effect = [response(correct), response(hidden)]
+        assets.verify_target("userId:1")
+        get.side_effect = [response(correct), response(public)]
+        assets.verify_target("userId:1")
+        get.side_effect = [response(correct), response(public)]
+        with self.assertRaisesRegex(RuntimeError, "GUY_OWNER"):
+            assets.verify_target("groupId:1")
+        get.side_effect = [response({"universeId": 5})]
+        with self.assertRaisesRegex(RuntimeError, "do not match"):
+            assets.verify_target("userId:1")
 
     def test_runtime_map_matches_catalog(self):
         self.assertEqual(voice.VOICES.read_text(encoding="utf8"), voice.mapping(self.data))
@@ -244,8 +267,8 @@ class VoiceTests(unittest.TestCase):
                 os.environ, PLAYTEST_UNIVERSE_ID="10788254967", PLAYTEST_PLACE_ID="118015300151543", ROBLOX_API_KEY="mock"):
             for field in ["PLAYTEST_UNIVERSE_ID", "PLAYTEST_PLACE_ID"]:
                 with patch.dict(os.environ, {field: "0"}), self.assertRaises(SystemExit):
-                    runpy.run_path("scripts/publish.py")
+                    runpy.run_path("scripts/publish.py", run_name="__main__")
             send.assert_not_called()
-            runpy.run_path("scripts/publish.py")
+            runpy.run_path("scripts/publish.py", run_name="__main__")
             send.assert_called_once()
             self.assertEqual(send.call_args.args[0].data, place.read_bytes())
