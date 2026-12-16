@@ -2,6 +2,14 @@
 
 [משחק פרטי](https://www.roblox.com/games/118015300151543) · [בדיקות ב־GitHub](https://github.com/adarcook/guy-roblox/actions) · [קריינות](VOICE.md)
 
+## Published playtest
+
+On 16.12.2026 at 09:51 Israel time, Roblox Studio published version 7 of the existing private start place `118015300151543` in universe `10788254967`. The build came from commit `187df4b` and matched the locally tested Rojo artifact. Creator Dashboard confirmed the published version and private access. The Roblox game page shows the display name **ממלכת האותיות** and the generated [1920 × 1080 cover](../assets/letter-kingdom-cover.jpg). The previous release is version 6.
+
+The signed-in desktop browser player returned connection error 279. The desktop game page, the cover, and the published version were verified. Joining from the Roblox app and checking cloud saves remain tablet acceptance steps.
+
+[Playtest version history](https://create.roblox.com/dashboard/creations/experiences/10788254967/places/118015300151543/version-history)
+
 ## Roblox Studio
 
 From the repository root, use the tools pinned by GitHub Actions. On this desktop their executables are in `%LOCALAPPDATA%\GuyRobloxTools`.
