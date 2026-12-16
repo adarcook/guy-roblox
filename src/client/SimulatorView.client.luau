@@ -105,6 +105,36 @@ for index in ipairs(Config.coins) do
     visibility()
 end
 
+local guardian = Instance.new("Part")
+guardian.Name, guardian.Shape = "Guardian", Enum.PartType.Ball
+guardian.Size = Vector3.new(5, 5, 5)
+guardian.Color = Color3.fromHex("7862bc")
+guardian.Anchored, guardian.CanCollide, guardian.CanTouch, guardian.CanQuery = true, false, false, false
+guardian.Position = landmarks:WaitForChild("balloon").Position + Vector3.new(0, 2.7, 0)
+guardian.Parent = world
+local face = Instance.new("BillboardGui")
+face.Size, face.StudsOffsetWorldSpace = UDim2.fromOffset(110, 55), Vector3.new(0, 3.4, 0)
+face.AlwaysOnTop, face.MaxDistance = true, 60
+face.Parent = guardian
+local health = Instance.new("TextLabel")
+health.Size, health.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+health.Text, health.TextScaled, health.TextColor3 = "♥ ♥ ♥", true, Color3.fromHex("ff788b")
+health.Parent = face
+local eyes = Instance.new("BillboardGui")
+eyes.Size, eyes.AlwaysOnTop = UDim2.fromOffset(65, 45), true
+eyes.MaxDistance, eyes.Parent = 60, guardian
+local expression = Instance.new("TextLabel")
+expression.Size, expression.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+expression.Text, expression.TextScaled = "• ᴗ •", true
+expression.Parent = eyes
+local function guardianVisibility()
+    local won = player:GetAttribute("GuyGuardianWon")
+    guardian.Transparency = if won then 1 else 0
+    face.Enabled, eyes.Enabled = not won, not won
+end
+player:GetAttributeChangedSignal("GuyGuardianWon"):Connect(guardianVisibility)
+guardianVisibility()
+local attackUntil = 0
 local lastWord, follower, followPose
 local noteVersion = 0
 local speechUntil = 0
@@ -138,7 +168,7 @@ local function updatePet()
     if follower then follower:Destroy() end
     follower, followPose = nil, nil
     local egg = Config.eggs[player:GetAttribute("GuyEggs") or 0]
-    local pet = player:GetAttribute("GuyRescuedPet") or (egg and egg.pet)
+    local pet = if player:GetAttribute("GuySolved_lion") and not player:GetAttribute("GuyGuardianWon") then "lion" else player:GetAttribute("GuyRescuedPet") or (egg and egg.pet)
     if pet and root.Enabled then
         follower = Art.item(workspace, pet, 1)
         follower:ScaleTo(.52)
@@ -295,7 +325,20 @@ end
 local eggHintAt = 0
 cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
     if not root.Enabled then return end
-    if kind == "coin" then
+    if kind == "guardianLocked" then
+        announce("🦁  ←  א", 4)
+        Audio.play("lion_intro")
+        guide.Enabled = true
+        guide.Adornee = landmarks:FindFirstChild("lion")
+    elseif kind == "guardianHit" then
+        attackUntil = os.clock() + .55
+        health.Text = string.rep("♥ ", 3 - detail)
+        Audio.feedback(false)
+        if detail == 3 then
+            announce("🏆", 3)
+            guide.Enabled = false
+        end
+    elseif kind == "coin" then
         if os.clock() >= speechUntil then Audio.feedback(false) end
     elseif kind == "word" then
         announce(byId[detail].letter, 6)
@@ -351,6 +394,10 @@ RunService.RenderStepped:Connect(function(dt)
     if follower.Parent ~= world then follower.Parent = world end
     local target = torso.CFrame * CFrame.new(3.1, -2.4 + .32 * math.sin(os.clock() * 6), 3)
         * CFrame.Angles(0, math.pi, 0)
+    if now < attackUntil then
+        local attackPosition = guardian.Position + Vector3.new(0, -2, 3)
+        target = CFrame.lookAt(attackPosition, guardian.Position)
+    end
     followPose = if followPose then followPose:Lerp(target, 1 - math.exp(-dt * 9)) else target
     follower:PivotTo(followPose)
 end)
