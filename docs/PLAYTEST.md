@@ -16,7 +16,15 @@ Resolve-Path build/playtest.rbxl
 
 Open that local file in Studio and press F5. Use the normal avatar controls to run through the blue and orange flags, follow the coin trail, and interact with the egg nest and purple gate. Use Studio's [Device Simulator](https://create.roblox.com/docs/studio/device-simulator) to select a tablet, switch orientation and repeat with touch emulation. Local Studio sessions start with fresh progress. Verify real DataStore persistence on the private experience after an authorized publication.
 
-The 16.12.2026 Windows check built the place with Rojo 7.7.1, compiled 15 scripts in Lune 0.11.1, constructed the island using Lune's Roblox instances, and passed the simulator progression and save/restore rules and all 46 existing adventure transitions. Desktop Studio play, mobile emulation, live persistence, authorized narration playback and physical tablet acceptance remain pending. Lune does not run Roblox's client, physics or network services.
+On 16.12.2026, Roblox Studio 0.751 completed a client/server smoke test in the iPad Air 5th Generation profile. The driver moved the avatar to interaction points and activated the existing hatchery and gate prompts in the Roblox client. Output showed six passing steps covering spawn and counters, an unaffordable egg, two flags with duplicate rejection, 16 coin pickups plus a single Hebrew lion reward, both paid hatches with final speed 25, and the lion adventure with a return to the running island. The iPad HUD and movement controls were also inspected in landscape and portrait.
+
+To repeat the scripted check, build the place as above, run the following command, then open **build/studio-smoke.rbxl** in Studio. Choose **Window → Output** and press **Play**. The test prints six GUY_STUDIO_PASS lines and ends the session. Use **build/playtest.rbxl** for ordinary play.
+
+```powershell
+& (Join-Path $tools 'lune.exe') run tests/studio/build.luau
+```
+
+Rojo 7.7.1 and Lune 0.11.1 also built the place, compiled 15 scripts and passed the simulator rules and 46 adventure transitions. The physical tablet, cloud saves and approved narration playback still require the private Playtest.
 
 ## בדיקת אי הריצה בטאבלט
 

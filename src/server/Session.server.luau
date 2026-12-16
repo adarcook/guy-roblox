@@ -9,7 +9,6 @@ local Island = require(script.Parent:WaitForChild("RunningIsland"))
 
 Players.CharacterAutoLoads = false
 Players.RespawnTime = 2.5
-workspace.FallenPartsDestroyHeight = -50
 local lighting = game:GetService("Lighting")
 lighting.ClockTime, lighting.Brightness = 14.25, 2
 lighting.OutdoorAmbient = Color3.fromHex("b1c4db")

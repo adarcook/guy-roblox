@@ -14,6 +14,7 @@ for _,obj in place:GetDescendants() do
 end
 assert(place.StarterPlayer.StarterPlayerScripts.Main:IsA("LocalScript"))
 assert(place.ServerScriptService.Session:IsA("Script"))
+assert(place.Workspace.FallenPartsDestroyHeight == -50)
 print("Compiled",scripts,"packaged scripts")
 
 local lines = require("@lune/serde").decode("json",fs.readFile("voice.json")).clips
