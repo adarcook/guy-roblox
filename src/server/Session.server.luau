@@ -76,6 +76,7 @@ local function join(player)
     session.loadFailed = not ok
     session.state.offline = not ok
     player:SetAttribute("GuyAdventure", false)
+    player:SetAttribute("GuyFoundAnimal", next(session.simulator.words) ~= nil)
     for id in session.simulator.collected do player:SetAttribute("GuyCoin" .. id, true) end
     player.RespawnLocation = spawn
     player.CharacterAdded:Connect(function(character)
@@ -135,7 +136,7 @@ task.spawn(function()
             end
             local visited
             for _, part in ipairs(wordParts) do
-                if padContains(part, position, 5.6, 5.6) then
+                if padContains(part, position, 10, 10) then
                     visited = part.Name
                     break
                 end
@@ -146,7 +147,9 @@ task.spawn(function()
                     session.version += 1
                     updatePlayer(player, session)
                 end
-                cue:FireClient(player, "word", visited, earned)
+                session.challenge = visited
+                player:SetAttribute("GuyFoundAnimal", true)
+                cue:FireClient(player, "word", visited, earned, not (session.simulator.learning[visited] and session.simulator.learning[visited].completed))
             end
             session.visited = visited
         end
@@ -173,6 +176,19 @@ gatePrompt.Triggered:Connect(function(player)
         setAdventure(player, session, true)
     end
 end)
+
+local answer = Instance.new("RemoteEvent")
+answer.Name = "RecognitionAnswer"
+answer.OnServerEvent:Connect(function(player, id, choice)
+    local session = sessions[player]
+    if not activeAvatar(player, session) or id ~= session.challenge then return end
+    local result = Simulator.answer(session.simulator, id, choice)
+    if result == nil then return end
+    session.version += 1
+    if result then session.challenge = nil; updatePlayer(player, session) end
+    cue:FireClient(player, "answer", result)
+end)
+answer.Parent = shared
 
 local rpc = Instance.new("RemoteFunction")
 rpc.Name = "Adventure"

@@ -150,8 +150,83 @@ replay.Activated:Connect(function()
     if lastWord then announce(speak(lastWord), 3) end
 end)
 
+-- A persistent world marker follows the first coin, then the lion.
+local guide = Instance.new("BillboardGui")
+guide.Name, guide.Size = "Guide", UDim2.fromOffset(80, 80)
+guide.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+guide.AlwaysOnTop, guide.MaxDistance = true, 1000
+guide.Parent = root
+local arrow = Instance.new("TextLabel")
+arrow.Size, arrow.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+arrow.Text, arrow.TextColor3, arrow.TextScaled = "⬇", Color3.fromHex("ffe34a"), true
+arrow.TextStrokeTransparency = 0
+arrow.Parent = guide
+local function updateGuide()
+    if player:GetAttribute("GuyFoundAnimal") then guide.Enabled = false; return end
+    guide.Enabled = true
+    guide.Adornee = if not player:GetAttribute("GuyCoin1") then pickups:FindFirstChild("1") else landmarks:FindFirstChild("lion")
+end
+player:GetAttributeChangedSignal("GuyCoin1"):Connect(updateGuide)
+player:GetAttributeChangedSignal("GuyFoundAnimal"):Connect(updateGuide)
+updateGuide()
+
+local challenge = Instance.new("Frame")
+challenge.Name, challenge.Size = "Recognition", UDim2.new(.8, 0, 0, 190)
+challenge.Position, challenge.AnchorPoint = UDim2.new(.5, 0, .5, 0), Vector2.new(.5, .5)
+challenge.BackgroundColor3, challenge.Visible = Color3.fromHex("493d77"), false
+challenge.Parent = root
+local constraint = Instance.new("UISizeConstraint")
+constraint.MaxSize = Vector2.new(520, 190)
+constraint.Parent = challenge
+local heading = Instance.new("TextLabel")
+heading.Size, heading.BackgroundTransparency = UDim2.new(1, -45, 0, 55), 1
+heading.TextColor3, heading.TextScaled, heading.Font = Color3.new(1, 1, 1), true, Enum.Font.GothamBold
+heading.Parent = challenge
+local close = Instance.new("TextButton")
+close.Size, close.Position = UDim2.fromOffset(44, 44), UDim2.new(1, -44, 0, 0)
+close.Text, close.TextScaled = "×", true
+close.Parent = challenge
+close.Activated:Connect(function() challenge.Visible = false end)
+local choices = {}
+local challengeId
+for i = 1, 3 do
+    local button = Instance.new("TextButton")
+    button.Size, button.Position = UDim2.new(1/3, -10, 0, 120), UDim2.new((i-1)/3, 5, 0, 60)
+    button.BackgroundColor3, button.Text = Color3.fromHex("f9e8c7"), ""
+    button.Parent = challenge
+    local view = Instance.new("ViewportFrame")
+    view.Size, view.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+    view.Parent = button
+    local camera = Instance.new("Camera")
+    camera.Parent, view.CurrentCamera = view, camera
+    local model = Instance.new("WorldModel")
+    model.Parent = view
+    choices[i] = {button = button, model = model, camera = camera}
+    button.Activated:Connect(function()
+        if challenge.Visible and choices[i].id and challengeId then
+            ReplicatedStorage:WaitForChild("RecognitionAnswer"):FireServer(challengeId, choices[i].id)
+        end
+    end)
+end
+local function showChallenge(id)
+    challengeId = id
+    local order = {"lion", "balloon", "camel"}
+    for i = #order, 2, -1 do local j = math.random(i); order[i], order[j] = order[j], order[i] end
+    heading.Text = byId[id].letter .. "  ❔"
+    for i, choice in choices do
+        choice.model:ClearAllChildren()
+        choice.id = order[i]
+        local item = Art.item(choice.model, choice.id, i)
+        item:PivotTo(CFrame.new())
+        local center, size = item:GetBoundingBox()
+        local distance = math.max(size.X, size.Y, size.Z) * 1.7
+        choice.camera.CFrame = CFrame.lookAt(center.Position + Vector3.new(distance, distance * .5, distance), center.Position)
+    end
+    challenge.Visible = true
+end
+
 local eggHintAt = 0
-cue.OnClientEvent:Connect(function(kind, detail, earned)
+cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
     if not root.Enabled then return end
     if kind == "coin" then
         if os.clock() >= speechUntil then Audio.feedback(false) end
@@ -161,7 +236,11 @@ cue.OnClientEvent:Connect(function(kind, detail, earned)
         announce("+1 מהירות   •   " .. next, 3)
     elseif kind == "word" then
         local word = speak(detail)
-        announce(if earned then word .. "   +" .. Config.wordReward else word, 4)
+        announce(if earned then word .. "   +" .. Config.wordReward else word, 6)
+        if eligible then showChallenge(detail) end
+    elseif kind == "answer" then
+        Audio.feedback(detail)
+        if detail then challenge.Visible = false; announce("⭐ +" .. Config.learningReward, 4) else heading.Text = byId[challengeId].letter .. "  ♡" end
     elseif kind == "pet" then
         announce("חבר חדש!   " .. speak(detail), 4)
     elseif os.clock() >= eggHintAt then

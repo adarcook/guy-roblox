@@ -14,6 +14,7 @@ return {
     },
     coinReward = 2,
     wordReward = 3,
+    learningReward = 5,
     baseSpeed = 16,
     maxTraining = 12,
 }
