@@ -16,7 +16,7 @@ assert(place.StarterPlayer.StarterPlayerScripts.Main:IsA("LocalScript"))
 assert(place.ServerScriptService.Session:IsA("Script"))
 print("Compiled",scripts,"packaged scripts")
 
-local lines = require("@lune/serde").decode("json",fs.readFile("voice.json"))
+local lines = require("@lune/serde").decode("json",fs.readFile("voice.json")).clips
 local expected = {home=true, locked=true, collection=true}
 for _,level in levels do
     for _,phase in {"find","play","retry","won"} do
@@ -26,9 +26,9 @@ for _,level in levels do
     end
 end
 for key in expected do assert(lines[key],"Missing narration "..key) end
-for key in lines do assert(expected[key],"Unknown narration "..key) end
+for key, clip in lines do assert(expected[key] or clip.phonemes,"Unknown narration "..key) end
 for key,id in require("../src/client/Voices") do
-    assert(expected[key] and type(id)=="string" and id:match("^[1-9]%d*$"),key)
+    assert(lines[key] and type(id)=="string" and id:match("^[1-9]%d*$"),key)
 end
 
 local s,other = Game.new({}),Game.new({})

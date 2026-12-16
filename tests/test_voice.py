@@ -1,7 +1,11 @@
+import copy
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import runpy
+import struct
 import subprocess
 import sys
 import tempfile
@@ -9,17 +13,31 @@ import unittest
 from unittest.mock import Mock, patch
 import wave
 
+
 sys.path.insert(0, str(Path("scripts").resolve()))
-import bluetts
 import voice
 import voice_assets as assets
 import voice_watch as watcher
 
 
-def fake_engine(text, path):
-    with wave.open(str(path), "wb") as audio:
-        audio.setparams((1, 2, 16000, 0, "NONE", ""))
-        audio.writeframes(b"\x01\x00" * 800)
+APPROVED = {
+    "alef": "ʔˈalef", "bet": "bˈet", "gimel": "ɡˈimel", "lion": "ʔaʁjˈe",
+    "sun": "ʃˈemeʃ", "airplane": "ʔaviʁˈon", "balloon": "balˈon", "house": "bˈajit",
+    "camel": "ɡamˈal", "guitar": "ɡitˈaʁa", "mem": "mˈem", "water": "mˈajim",
+    "gift": "matanˈa", "shin": "ʃˈin", "shalom": "ʃalˈom",
+}
+
+
+def wav(rate=44100, values=(1000, -1000), seconds=.2):
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as audio:
+        audio.setparams((1, 2, rate, 0, "NONE", ""))
+        audio.writeframes(struct.pack("<" + "h" * len(values), *values) * int(rate * seconds / len(values)))
+    return buffer.getvalue()
+
+
+def fake_engine(recipe, clip, path):
+    path.write_bytes(wav(recipe["sample_rate"]))
 
 
 class VoiceTests(unittest.TestCase):
@@ -27,95 +45,194 @@ class VoiceTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.cache = Path(temp.name)
-        self.lines = voice.catalog(Path("voice.json").read_bytes())
-        self.one = {"lion_find": self.lines["lion_find"]}
+        self.data = voice.catalog(voice.CATALOG.read_bytes())
+        self.recipe = self.data["synthesis"]
+        self.pending = "lion_find"
 
-    def test_catalog(self):
+    def fixture_approval(self, key):
+        clip = self.data["clips"][key]
+        original = self.cache / "pronunciation-test" / (key + ".wav")
+        original.parent.mkdir(exist_ok=True)
+        original.write_bytes(wav())
+        clip["approval"] = {
+            "file": original.name, "wav_sha256": voice.file_hash(original),
+            "recipe_sha256": voice.recipe_hash(self.recipe, clip),
+        }
+        return original
+
+    def test_catalog_and_approved_words(self):
         for raw in ['{"a":"א","a":"ב"}', '{"../x":"א"}', '{"a":""}', '{"x":"$()"}']:
-            with self.assertRaises(ValueError):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
                 voice.catalog(raw)
-        self.assertEqual(voice.mapping({"lion_find": "123"}), 'return {\n    ["lion_find"] = "123",\n}\n')
+        clips = self.data["clips"]
+        self.assertEqual({key: clip["phonemes"] for key, clip in clips.items() if "phonemes" in clip}, APPROVED)
+        for key in APPROVED:
+            self.assertIsNotNone(voice.current_approval(self.recipe, clips[key]))
+        self.assertEqual(clips["bet"]["approval"]["file"], "bet_1.wav")
+        self.assertEqual(clips["bet"]["approval"]["wav_sha256"],
+                         "7c9c9bebbe1509a7c5e6e834503a964b37776797d78d0748a174789f58f5dd20")
+        self.assertFalse(any("approval" in clip for key, clip in clips.items() if key not in APPROVED))
+        self.assertEqual(self.recipe["speed"], .65)
+        self.assertFalse(self.recipe["normalize_text"])
+        self.assertEqual(self.recipe["subtype"], "PCM_16")
 
-    def test_incremental(self):
+    def test_cache_identity_and_invalidation(self):
         engine = Mock(side_effect=fake_engine)
-        for lines, count in [(self.one, 1), (self.one, 1), (dict(self.one, extra="חדש"), 2),
-                             (dict(self.one, extra="שונה"), 3), (dict(self.one, alias=self.one["lion_find"]), 3)]:
-            voice.render(lines, self.cache, engine)
-            self.assertEqual(engine.call_count, count)
+        key = self.pending
+        original = self.data["clips"][key]
+        for _ in range(2):
+            voice.render(self.data, self.cache, [key], engine)
+        self.data["clips"]["alias"] = original
+        voice.render(self.data, self.cache, ["alias"], engine)
+        self.assertEqual(engine.call_count, 1)
+        for field, value in {"speed": .66, "style": "voices/other.json", "steps": 6,
+                             "revision": "a" * 40, "normalize_text": True}.items():
+            altered = copy.deepcopy(self.data)
+            altered["synthesis"][field] = value
+            voice.render(altered, self.cache, [key], engine)
+        for field, value in {"text": "חדש", "phonemes": "mˈajim"}.items():
+            altered = copy.deepcopy(self.data)
+            altered["clips"][key][field] = value
+            voice.render(altered, self.cache, [key], engine)
+        self.assertEqual(engine.call_count, 8)
 
-    def test_process_contract(self):
-        adapter = self.cache / "mock.py"
-        adapter.write_text("import sys, wave\nfrom pathlib import Path\n"
-                           "assert 'GUY_ASSET_KEY' not in sys.argv and 'GUY_ASSET_KEY' not in __import__('os').environ\n"
-                           f"assert sys.stdin.buffer.read().decode() == {self.one['lion_find']!r}\n"
-                           "with wave.open(sys.argv[1], 'wb') as w:\n"
-                           "    w.setparams((1,2,16000,0,'NONE',''))\n    w.writeframes(bytes(100))", encoding="utf8")
-        adapter.rename(self.cache / "bluetts.py")
-        with patch.dict(os.environ, GUY_ASSET_KEY="fake"), patch.object(voice, "__file__", str(adapter)):
-            voice.render(self.one, self.cache)
+    def test_approved_source_reused_then_cached(self):
+        key = self.pending
+        original = self.fixture_approval(key)
+        engine = Mock()
+        for _ in range(2):
+            voice.render(self.data, self.cache, [key], engine)
+            self.assertEqual(next(self.cache.glob("*.wav")).read_bytes(), original.read_bytes())
+        engine.assert_not_called()
 
-    def test_mosaic_adapter(self):
-        blue, hub, sf = Mock(), Mock(), Mock()
-        blue.BlueTTS.return_value.synthesize.return_value = ([0], 44100)
-        with patch.dict(sys.modules, blue_onnx=blue, huggingface_hub=hub, soundfile=sf), \
-             patch.dict(os.environ, GUY_BLUE_DIR=str(self.cache)):
-            bluetts.write_clip("שלום", "test.wav")
-        blue.BlueTTS.return_value.synthesize.assert_called_once_with("שלום", lang="he")
-        sf.write.assert_called_once_with("test.wav", [0], 44100, subtype="PCM_16")
-        self.assertTrue(hub.hf_hub_download.call_args.kwargs["local_files_only"])
-
-    def test_engine_failure(self):
+    def test_approval_invalidated_by_settings_and_wav(self):
+        key = self.pending
+        original = self.fixture_approval(key)
+        clip = self.data["clips"][key]
+        clip["approval"]["asset_id"] = "123"
         upload = Mock()
-        for error in [subprocess.TimeoutExpired("mock", 1), subprocess.CalledProcessError(1, "mock")]:
-            with self.assertRaises(type(error)):
-                voice.render(self.one, self.cache, Mock(side_effect=error), upload)
-        with self.assertRaises((wave.Error, EOFError)):
-            voice.render(self.one, self.cache, lambda t, p: p.write_bytes(b"bad"), upload)
+        original.write_bytes(wav(values=(1100, -1100)))
+        with self.assertRaisesRegex(ValueError, "hash mismatch"):
+            voice.render(self.data, self.cache, [key], fake_engine, upload)
+        original.unlink()
+        with self.assertRaisesRegex(ValueError, "no current recording approval"):
+            changed = copy.deepcopy(self.data)
+            changed["synthesis"]["speed"] = .7
+            voice.render(changed, self.cache, [key], fake_engine, upload)
+        self.assertNotIn("123", voice.mapping(changed))
+        # The fake renderer can produce valid audio but approval belongs to different bytes.
+        with self.assertRaisesRegex(ValueError, "WAV SHA-256"):
+            voice.render(self.data, self.cache, [key], lambda r,c,p: p.write_bytes(wav(values=(900, -900))), upload)
         upload.assert_not_called()
+
+    def test_pending_preflight_makes_no_upload(self):
+        self.fixture_approval(self.pending)
+        upload = Mock()
+        with self.assertRaisesRegex(ValueError, "no current recording approval"):
+            voice.render(self.data, self.cache, [self.pending, "home"], fake_engine, upload)
+        upload.assert_not_called()
+        self.assertFalse(list(self.cache.glob("*.wav")))
+
+    def test_process_starts_in_utf8_and_keeps_credentials_out(self):
+        adapter = self.cache / "bluetts.py"
+        adapter.write_text(
+            "import json, os, sys\nfrom pathlib import Path\n"
+            "assert sys.flags.utf8_mode and 'GUY_ASSET_KEY' not in os.environ\n"
+            "assert 'ROBLOX_API_KEY' not in os.environ\n"
+            "assert Path(__file__).read_text().startswith('import')\n"
+            "assert json.load(sys.stdin)['phonemes'] == 'bˈet'\n"
+            "print('א')\n", encoding="utf8")
+        with patch.dict(os.environ, GUY_ASSET_KEY="fake", ROBLOX_API_KEY="fake", PYTHONUTF8="0"), \
+             patch.object(voice, "__file__", str(adapter)):
+            voice.synthesize(self.recipe, self.data["clips"]["bet"], self.cache / "unused.wav")
+
+    def test_wav_validation(self):
+        path = self.cache / "signal.wav"
+        path.write_bytes(wav())
+        voice.validate(path, self.recipe)
+        for invalid in (b"", wav(rate=16000), wav(seconds=.05), wav(values=(0, 0)),
+                        wav(values=(1000, 1000)), wav(values=(2, -2)),
+                        wav(values=(32767, -32768)), wav()[:-10]):
+            with self.subTest(size=len(invalid)), self.assertRaises((ValueError, wave.Error, EOFError)):
+                path.write_bytes(invalid)
+                voice.validate(path, self.recipe)
+
+    def test_engine_failure_does_not_publish_cache(self):
+        for error in (subprocess.TimeoutExpired("mock", 1), subprocess.CalledProcessError(1, "mock")):
+            with self.assertRaises(type(error)):
+                voice.render(self.data, self.cache, [self.pending], Mock(side_effect=error))
         self.assertFalse(list(self.cache.glob("*.wav")))
 
     @patch.dict(os.environ, GUY_OWNER="userId:1", GUY_ASSET_KEY="fake")
     @patch("voice_assets.request")
-    def test_resume_and_reuse(self, request):
+    def test_resume_and_deduplicate_by_bytes(self, request):
+        key = self.pending
+        self.fixture_approval(key)
+        self.data["clips"]["alias"] = copy.deepcopy(self.data["clips"][key])
         asset = {"assetType": "Audio", "assetId": "123", "moderationResult": {"moderationState": "Approved"}}
         request.side_effect = [{"path": "operations/test"}, {"done": False}, {"done": True, "response": asset}]
         with self.assertRaises(assets.Pending):
-            voice.render(self.one, self.cache, fake_engine, assets.uploader())
+            voice.render(self.data, self.cache, [key], upload=assets.uploader())
         route, body, mime = request.call_args_list[0].args
         self.assertEqual(route, "assets")
         self.assertIn(b'"userId": "1"', body)
         self.assertIn(b"RIFF", body)
         self.assertIn("multipart/form-data", mime)
-        for _ in range(2):
-            self.assertEqual(voice.render(self.one, self.cache, fake_engine, assets.uploader()), {"lion_find": "123"})
+        staged = voice.render(self.data, self.cache, [key, "alias"], upload=assets.uploader())
+        self.assertIn('["lion_find"] = "123"', voice.mapping(staged))
+        self.assertIn('["alias"] = "123"', voice.mapping(staged))
+        self.assertNotIn("asset_id", self.data["clips"][key]["approval"])
+        voice.render(staged, self.cache, [key], upload=assets.uploader())
         self.assertEqual(request.call_count, 3)
+        voice.catalog(voice.serialize(staged))
 
     @patch.dict(os.environ, GUY_OWNER="groupId:2", GUY_ASSET_KEY="fake")
     @patch("voice_assets.request", side_effect=TimeoutError)
     def test_unknown_post_never_retried(self, request):
-        for error in [TimeoutError, RuntimeError]:
+        self.fixture_approval(self.pending)
+        for error in (TimeoutError, RuntimeError):
             with self.assertRaises(error):
-                voice.render(self.one, self.cache, fake_engine, assets.uploader())
+                voice.render(self.data, self.cache, [self.pending], upload=assets.uploader())
         request.assert_called_once()
 
-    def test_rejected_or_invalid(self):
-        with self.assertRaises(ValueError):
-            voice.render(self.one, self.cache, fake_engine, lambda k, p: "0")
+    def test_invalid_mapping_and_moderation_failure(self):
+        key = self.pending
+        self.fixture_approval(key)
+        with self.assertRaisesRegex(ValueError, "Invalid Roblox audio ID"):
+            voice.render(self.data, self.cache, [key], upload=lambda k, p, h: "0")
         with patch.dict(os.environ, GUY_OWNER="userId:1", GUY_ASSET_KEY="fake"), \
              patch("voice_assets.request", side_effect=[
                  {"path": "operations/x"}, {"done": True, "response": {"assetType": "Audio", "assetId": "123"}},
                  {"moderationResult": {"moderationState": "Rejected"}}]):
-            with self.assertRaises(RuntimeError):
-                voice.render(self.one, self.cache, fake_engine, assets.uploader())
+            with self.assertRaisesRegex(RuntimeError, "Rejected"):
+                voice.render(self.data, self.cache, [key], upload=assets.uploader())
+
+    def test_runtime_map_matches_catalog(self):
+        self.assertEqual(voice.VOICES.read_text(encoding="utf8"), voice.mapping(self.data))
 
     @patch("voice_watch.time.sleep", side_effect=InterruptedError)
     @patch("voice_watch.commit", return_value="mock")
     @patch("voice_watch.git")
-    def test_watch_branch_only(self, git, commit, sleep):
-        git.side_effect = ["abc refs/heads/main", "", "{}", "return {}", "", ""]
+    def test_watch_only_stages_catalog_and_runtime_map(self, git, commit, sleep):
+        git.side_effect = ["abc refs/heads/main", "", "{}", "", ""]
         with self.assertRaises(InterruptedError):
-            watcher.watch(lambda raw: "mapping")
-        git.assert_called_with("push", watcher.REMOTE, "mock:refs/heads/codex/voice-abc")
+            watcher.watch(lambda raw: ('{"new":true}', "mapping"))
+        commit.assert_called_once_with("abc", {"voice.json": '{"new":true}', watcher.TARGET: "mapping"})
+        digest = hashlib.sha256(b'{"new":true}').hexdigest()[:10]
+        git.assert_called_with("push", watcher.REMOTE, "mock:refs/heads/codex/voice-abc-" + digest)
+
+    @unittest.skipUnless(os.environ.get("GUY_REAL_VOICE") == "1", "requires existing Mosaic models and recordings")
+    def test_real_bluetts_and_all_approved_recordings(self):
+        original_dir = Path(os.environ["LOCALAPPDATA"]) / "GuyVoice/pronunciation-test"
+        for key in APPROVED:
+            clip = self.data["clips"][key]
+            original = original_dir / clip["approval"]["file"]
+            voice.validate(original, self.recipe)
+            self.assertEqual(voice.file_hash(original), clip["approval"]["wav_sha256"])
+        for key in ("bet", "lion_find"):
+            path = self.cache / (key + ".wav")
+            voice.synthesize(self.recipe, self.data["clips"][key], path)
+            voice.validate(path, self.recipe)
 
     @patch("builtins.print", Mock())
     @patch("urllib.request.urlopen")

@@ -1,55 +1,47 @@
-# קריינות עברית לגיא
+# Hebrew narration
 
-[voice.json](../voice.json) הוא המקור היחיד לטקסטים. לכל id ב־Levels מוסיפים ארבע שורות עם הסיומות find, play, retry, won. בדיקות Actions משוות את המפתחות לשלבים. כפתור שמע חוזר על ההוראה גם אחרי טעות. בלי מזהה נשארת ההתנהגות השקטה.
+[voice.json](../voice.json) contains the synthesis settings and clip records. Each clip has a stable ID and Hebrew text. Words with a reviewed recording also have explicit phonemes and an approval containing the source filename, the SHA-256 of the exact WAV, and the SHA-256 of its synthesis settings. The reviewed Bet file is `bet_1.wav`. The adventure sentences are pending review.
 
-## הפעלה ראשונה ב־Windows
+The cache key includes text, phonemes, the model repository and revision, the style hash, the adapter package version and the synthesis settings. The renderer imports a matching approved WAV from `GuyVoice\pronunciation-test` and reuses it on later runs. Regenerated audio is pending unless it matches the approved content hash. The WAV checks cover mono PCM16, the configured rate, duration, truncation and signal levels. Pronunciation approval comes from listening.
 
-השתמשו במשתמש רגיל, בעותק מהימן של הפרויקט וב־PowerShell משורש המאגר. Git ו־Python 3.12 של Mosaic נדרשים. אין להריץ קוד מענף של תורם. אין צורך במיקרופון, שכפול קול או פתיחת פורט.
+## Run locally in PowerShell
 
-לפי [סקריפט Mosaic](https://github.com/adarcook/mosaic-android/blob/main/scripts/prepare_voice_poc.py) ו[ממשק BlueTTS המקובע](https://github.com/maxmelichov/BlueTTS/tree/0e38dbf08ed53f85863d1eab092bd9572c53a503), חפשו בסביבת Mosaic את python.exe ואת תיקיית blue עם משקלי ONNX, stats.npz ותיקיית voices. הנתיבים אינם ידועים מראש. אם ההתקנה שונה, עצרו ובדקו את הגרסה לפני התקנה או הורדה. המתאם מחפש את RenikudPlus של Mosaic במטמון המקומי בלבד. אין הבטחה להאצת GPU.
+From the repository root, use the existing Mosaic environment and model snapshot.
 
 ```powershell
-git status -sb
-$py = Read-Host 'Full path to Mosaic python.exe'
-$env:GUY_BLUE_DIR = Read-Host 'Full path to blue model directory'
-& $py -c "import blue_onnx, soundfile, huggingface_hub; print(blue_onnx.__file__)"
-Test-Path (Join-Path $env:GUY_BLUE_DIR 'voices/libri_male_6209.json')
-& $py -m unittest discover -s tests
+$py = 'C:\Users\orele\git-workspaces\mosaic-core\.venv\Scripts\python.exe'
+$env:GUY_BLUE_DIR = 'C:\Users\orele\.cache\huggingface\hub\models--notmax123--BlueTTS2.5-onnx\snapshots\468da64b4a51795a7594a3637727dbaf876b6df2'
+& $py -c "import blue_onnx, soundfile, huggingface_hub; print('Dependencies OK')"
+& $py scripts/voice.py --id bet --id lion --id balloon --id camel
 & $py scripts/voice.py --level lion
+$env:GUY_REAL_VOICE = '1'
+& $py -m unittest discover -s tests -v
+Remove-Item Env:GUY_REAL_VOICE
 ```
 
-ודאו שהייבוא הצליח, הבדיקה מחזירה True והבדיקות עברו. הפקודה האחרונה מפיקה מקומית בלבד. האזינו לארבעת הקבצים לפי הנתיבים המודפסים. בדקו א׳, אריה, ניקוד, קצב, עוצמה והנחיית הכפתור. הריצו שוב ובדקו שזמני הקבצים לא השתנו. לפני שינוי קול או מודל יש לגבות ולהחליף את תיקיית המטמון, שמפתחותיה מבוססים על הטקסט בלבד.
+Use `--id` once per selected clip or omit filters to render the catalog. The wrapper starts the adapter with Python UTF-8 mode and sends UTF-8 JSON over stdin. It uses the local model and Renikud cache. Each rendered file is printed with its approval status. To approve a newly reviewed file, give it a stable filename under `pronunciation-test`, record the file SHA-256 and its cache filename stem (the recipe SHA-256) in the clip's approval, then review that catalog change. Remove or replace stale approval and asset metadata when revising a clip. Keep audio and credentials outside Git.
 
-## ניסוי העלאה מוגבל
+## Roblox audio pilot
 
-נדרש אישור זכויות לקול ולשימוש ב־Roblox גם כש[המודל](https://huggingface.co/notmax123/BlueTTS2.5-onnx) מסומן MIT. תעדו מקור, רישיון ותאריך אישור. אמתו ב־Creator Dashboard את הבעלים של Universe 10788254967 ואת הרשאת השימוש בחוויה. השתמשו באותו יוצר ובמפתח נפרד עם assets Read/Write בלבד, מוגבל ככל האפשר בזמן וברשת. אין להשתמש במפתח פרסום המקום. אין להפוך שמע לציבורי.
+Verify in Creator Dashboard that Guy Playtest, universe `10788254967`, uses the intended user or group creator. Roblox's place lookup confirmed that place `118015300151543` belongs to this universe. Its unauthenticated games response hid the creator. Use the Dashboard to verify the creator ID, key scope, usage rights, remaining upload quota and the ability to grant experience access before submitting any audio.
 
-לפי [Assets API](https://create.roblox.com/docs/cloud/guides/usage-assets) מעלים WAV אחד בכל בקשה, עד 20MB ושבע דקות. המכסה המתועדת היא 10 בחודש ללא אימות מזהה או 100 עם אימות. שינוי טקסט יוצר נכס חדש. בדקו יתרה בפועל לפני הפעלה. 22 אותיות ו־3 שורות כלליות דורשות עד 91 נכסים לפני תיקונים.
+The pinned [BlueTTS bundle](https://huggingface.co/notmax123/BlueTTS2.5-onnx) attributes voice 6209 to LibriTTS-R. Record the applicable terms and attribution for the pinned model and voice before uploading. Check the current private audio requirements, import quota and experience permission controls in [Audio assets](https://create.roblox.com/docs/audio/assets) and the [Assets API guide](https://create.roblox.com/docs/cloud/guides/usage-assets).
 
-רק אחרי אישור העלאה, הזינו userId או groupId של הבעלים בפורמט המבוקש. אין להזין Universe ID במקום מזהה הבעלים.
+After verification, use an Assets Read/Write key for the verified creator in a local PowerShell process. Start with the three first-world words.
 
 ```powershell
-$env:GUY_OWNER = Read-Host 'Verified owner as userId:NUMBER or groupId:NUMBER'
+$env:GUY_OWNER = Read-Host 'Verified Guy Playtest creator (userId:NUMBER or groupId:NUMBER)'
 $env:GUY_ASSET_KEY = [Net.NetworkCredential]::new('', (Read-Host 'Assets key' -AsSecureString)).Password
-& $py scripts/voice.py --level lion --upload
-```
-
-אם מתקבל Pending, המתינו והריצו שוב. מספר הפעולה נשמר. לאחר אישור כל הארבעה מתקבלת מפה חלקית ב־%LOCALAPPDATA%\GuyVoice\Voices.luau. ודאו שהמפה עדכנית ושהנכסים מותרים [לחוויה](https://create.roblox.com/docs/audio/assets). נסו אותה ב־Studio בעותק בדיקה של המשחק באמצעות החלפת תוכן מודול Voices בלבד. אין לדרוס מפה מלאה במפה חלקית. בדקו בחירה שגויה, שמע חוזר, קפיצה, זכייה ומעבר. בטאבלט בחשבון של גיא בדקו גם הרשאות, קריאות הכפתורים, איזון עם המוזיקה וקטיעת קול ישן. בדיקה במשחק שפורסם דורשת אישור פרסום נפרד.
-
-## מעקב אוטומטי
-
-רק אחרי ניסוי מוצלח, אישור מכסה והרשאות, וכאשר הקטלוג כבר ב־main מוגן. הגדירו Git עם הרשאת Contents לקריאה ולכתיבה במאגר גיא בלבד, ללא הרשאות ניהול או workflows. הריצו מופע יחיד.
-
-```powershell
-& $py scripts/voice.py --watch --upload
-```
-
-עוצרים ב־Ctrl+C ומנקים את המפתח בחלון הנוכחי.
-
-```powershell
+& $py scripts/voice.py --id lion --id balloon --id camel --upload
 Remove-Item Env:GUY_ASSET_KEY -ErrorAction SilentlyContinue
 ```
 
-הגשר בודק את main כל שתי דקות, קורא JSON בלבד ומפעיל קוד מקומי שנבדק. הוא לא מבצע checkout או pull. אין Runner מקומי כללי שיכול לקבל [משימות לא מהימנות](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization). Actions ממשיך לבדוק PR בענן. הגשר מייצר ענף codex/voice- לפי גרסת main ורק Voices.luau משתנה בו. פתחו PR לביקורת. אין מיזוג אוטומטי. מיזוג ל־main מפעיל את הפרסום הקיים. עד אז המשחק ממשיך עם המפה הקודמת.
+A pending operation can be polled by rerunning the same command. The receipt keys on WAV SHA-256 and creator, so aliases reuse the same upload. A timeout or ambiguous POST leaves a reservation. Reconcile the named receipt with Creator Dashboard before deciding whether to clear it. A rejected result requires review. Keep the assets private and check moderation and the Guy Playtest usage grant for each ID.
 
-גבו את %LOCALAPPDATA%\GuyVoice כולל קובצי JSON. אין לסנכרן מפתחות או שמע ל־Git. בכשל הפקה בדקו את סביבת Mosaic והמטמון. ב־403 בדקו הרשאות, ב־429 בדקו מכסה. אם תוצאת POST אינה ידועה, אין למחוק מצב או לשלוח שוב לפני בירור בלוח היוצר. אם אין נכס בוודאות, הסירו רק את קובץ המצב הרלוונטי אחרי גיבוי. בדחייה או במצב ביקורת לא מוכר הגשר נעצר. בדקו את הנכס לפני הפעלה מחדש. המפה מסתמכת על אישורים שמורים ואינה מזהה ביטול הרשאה מאוחר.
+The command stages the full catalog in `%LOCALAPPDATA%\GuyVoice\voice.staged.json` and a complete Luau projection alongside it. After verifying the asset-to-word mapping and experience grants, review the additions to `voice.json`, regenerate the projection with `& $py scripts/voice.py --sync-map`, and use the existing draft PR workflow. Studio and the tablet consume only Roblox asset IDs and can play without this desktop after publication. An empty mapping leaves Hebrew text and game effects available.
+
+## Catalog watch
+
+For later use with approved clips on protected `main`, run `& $py scripts/voice.py --id lion --id balloon --id camel --watch --upload` with the verified environment above. Run a single watcher and stop with Ctrl+C. It reads the JSON from GitHub every two minutes without checking out code. It proposes only the catalog and generated Luau map on a review branch. Review the branch and verify experience grants before merge. The existing publication workflow runs on main, so merge and publishing require separate authorization.
+
+Local integration verified all 15 original WAV hashes and signal checks and synthesized Bet and the lion instruction through the installed BlueTTS process. The new outputs have no listening approval. Roblox upload and audio playback are pending verified creator access and an Assets key.

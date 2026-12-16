@@ -1,8 +1,10 @@
 """Roblox Open Cloud Assets v1. Never repeat an ambiguous POST."""
+import hashlib
 import http.client
 import json
 import os
 import re
+import tempfile
 import uuid
 
 
@@ -21,31 +23,49 @@ def request(route, data=None, content_type=None):
         conn.close()
 
 
-def create(key, path, creator):
+def create(key, wav, creator):
     boundary = uuid.uuid4().hex
     metadata = json.dumps(dict(assetType="Audio", displayName=key,
                                description="Hebrew narration", creationContext={"creator": creator}))
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\n'
             f'Content-Type: application/json\r\n\r\n{metadata}\r\n'
             f'--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="clip.wav"\r\n'
-            'Content-Type: audio/wav\r\n\r\n').encode() + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+            'Content-Type: audio/wav\r\n\r\n').encode() + wav + f"\r\n--{boundary}--\r\n".encode()
     return request("assets", body, "multipart/form-data; boundary=" + boundary)["path"]
 
 
+def record_state(path, data):
+    with tempfile.TemporaryDirectory(dir=path.parent) as work:
+        temp = path.__class__(work) / "operation.json"
+        temp.write_text(json.dumps(data), encoding="utf8")
+        temp.replace(path)
+
+
 def uploader():
-    owner = os.environ["GUY_OWNER"]
+    owner = os.environ.get("GUY_OWNER", "")
     if not re.fullmatch("(userId|groupId):[1-9][0-9]*", owner) or not os.environ.get("GUY_ASSET_KEY"):
-        raise ValueError("Set verified Guy creator and Assets credential")
+        raise ValueError("Set GUY_OWNER from the verified Guy Playtest Creator Dashboard and GUY_ASSET_KEY")
     kind, number = owner.split(":")
 
-    def upload(key, path):
-        state = path.with_suffix(f".{kind}-{number}.json")
-        if not state.exists():
-            with state.open("x") as file:
-                file.write("{}")
-            operation = create(key, path, {kind: number})
-            state.write_text(json.dumps({"operation": operation}))
-        record = json.loads(state.read_text())
+    def upload(key, path, approved_hash):
+        wav = path.read_bytes()
+        if hashlib.sha256(wav).hexdigest() != approved_hash:
+            raise ValueError(f"Approved WAV changed before upload: {key}")
+        # Deduplicate by actual bytes and creator, including aliases and future catalog edits.
+        state = path.parent / f"{approved_hash}.{kind}-{number}.json"
+        try:
+            reservation = state.open("x", encoding="utf8")
+        except FileExistsError:
+            pass
+        else:
+            with reservation:
+                reservation.write("{}")
+            operation = create(key, wav, {kind: number})
+            record_state(state, {"operation": operation})
+        try:
+            record = json.loads(state.read_text(encoding="utf8"))
+        except ValueError:
+            raise RuntimeError(f"Unknown upload outcome, reconcile {state} before retry") from None
         if "approved" in record:
             return record["approved"]
         operation = record.get("operation", "")
@@ -70,7 +90,7 @@ def uploader():
             if status != "Approved":
                 raise RuntimeError(f"Asset {asset_id} not approved: {status}")
         record["approved"] = asset_id
-        state.write_text(json.dumps(record))
+        record_state(state, record)
         return asset_id
     return upload
 
