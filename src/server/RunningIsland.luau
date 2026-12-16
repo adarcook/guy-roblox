@@ -87,6 +87,42 @@ local function group(parent, name)
     return folder
 end
 
+function Island.decorateEnvironment()
+    -- Natural scenery outside the existing playable area.
+    local terrain = workspace.Terrain
+    terrain.WaterColor = Color3.fromHex("37a8b8")
+    terrain.WaterTransparency = .25
+    terrain.WaterReflectance = .45
+    terrain.WaterWaveSize, terrain.WaterWaveSpeed = .18, 12
+    -- Four strips leave the island and lookout collision geometry untouched.
+    for _, spec in {{-145, -5, 110, 396}, {145, -5, 110, 396}, {0, 140, 180, 120}, {0, -155, 180, 90}} do
+        terrain:FillBlock(CFrame.new(point(spec[1], -7, spec[2])), Vector(spec[3], 4, spec[4]), Enum.Material.Water)
+    end
+    for _, spec in {{-125, -60, 28}, {130, -72, 34}, {-125, 30, 22}, {125, 35, 25}, {0, -145, 38}} do
+        terrain:FillBall(point(spec[1], -8, spec[2]), spec[3], Enum.Material.Rock)
+        terrain:FillBall(point(spec[1], -4, spec[2]), spec[3] * .82, Enum.Material.Grass)
+    end
+    local lighting = game:GetService("Lighting")
+    lighting.ClockTime, lighting.Brightness = 15.5, 1.5
+    lighting.GlobalShadows = true
+    lighting.EnvironmentDiffuseScale, lighting.EnvironmentSpecularScale = .45, .65
+    local atmosphere = Instance.new("Atmosphere")
+    atmosphere.Name = "KingdomAtmosphere"
+    atmosphere.Density, atmosphere.Haze, atmosphere.Glare = .24, 1.1, .12
+    atmosphere.Color, atmosphere.Decay = Color3.fromHex("dcecff"), Color3.fromHex("a2b9d6")
+    atmosphere.Parent = lighting
+    local bloom = Instance.new("BloomEffect")
+    bloom.Name = "KingdomBloom"
+    bloom.Intensity, bloom.Size, bloom.Threshold = .1, 18, 2.5
+    bloom.Parent = lighting
+    local grade = Instance.new("ColorCorrectionEffect")
+    grade.Name = "KingdomGrade"
+    grade.Contrast, grade.Saturation = .08, .06
+    grade.TintColor = Color3.fromHex("fff5e7")
+    grade.Parent = lighting
+
+end
+
 function Island.build(config)
     local island = Instance.new("Model")
     island.Name = "RunningIsland"
@@ -139,10 +175,10 @@ function Island.build(config)
 
     -- The castle is a distant landmark, outside the pickup and challenge routes.
     local castle = group(map, "Castle")
-    local stone, roof, gold = "f4e5f2", "7955b8", "ffd36e"
+    local stone, roof, gold = "b9a6c5", "7955b8", "ffd36e"
     local function tower(x, z, height, diameter)
         local shaft = part(castle, "Tower", stone, point(x, height / 2, z),
-            Vector(height, diameter, diameter), false, Enum.PartType.Cylinder)
+            Vector(height, diameter, diameter), false, Enum.PartType.Cylinder, Enum.Material.Marble)
         shaft.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
         local rim = part(castle, "GoldCornice", gold, point(x, height, z),
             Vector(.7, diameter + 1.4, diameter + 1.4), false, Enum.PartType.Cylinder)
@@ -159,7 +195,7 @@ function Island.build(config)
             part(castle, "Window", "8bd9f5", point(x, y, z + diameter / 2 + .3), Vector(2, 3.5, .2), false, nil, Enum.Material.Neon)
         end
     end
-    part(castle, "Keep", stone, point(0, 13, -82), Vector(30, 26, 10), false)
+    part(castle, "Keep", stone, point(0, 13, -82), Vector(30, 26, 10), false, nil, Enum.Material.Brick)
     tower(0, -84, 34, 11)
     for _, side in {-1, 1} do
         tower(side * 19, -79, 23, 10)
@@ -200,39 +236,6 @@ function Island.build(config)
                 point(spec[1] + i * 1.1, .6, spec[2]), Vector(.9, .9, .9), false, Enum.PartType.Ball)
         end
     end
-
-    -- Natural scenery outside the existing playable area.
-    local terrain = workspace.Terrain
-    terrain.WaterColor = Color3.fromHex("37a8b8")
-    terrain.WaterTransparency = .25
-    terrain.WaterReflectance = .45
-    terrain.WaterWaveSize, terrain.WaterWaveSpeed = .18, 12
-    -- Four strips leave the island and lookout collision geometry untouched.
-    for _, spec in {{-145, -5, 110, 396}, {145, -5, 110, 396}, {0, 140, 180, 120}, {0, -155, 180, 90}} do
-        terrain:FillBlock(CFrame.new(point(spec[1], -7, spec[2])), Vector(spec[3], 4, spec[4]), Enum.Material.Water)
-    end
-    for _, spec in {{-125, -60, 28}, {130, -72, 34}, {-125, 30, 22}, {125, 35, 25}, {0, -145, 38}} do
-        terrain:FillBall(point(spec[1], -8, spec[2]), spec[3], Enum.Material.Rock)
-        terrain:FillBall(point(spec[1], -4, spec[2]), spec[3] * .82, Enum.Material.Grass)
-    end
-    local lighting = game:GetService("Lighting")
-    lighting.ClockTime, lighting.Brightness = 16, 2.2
-    lighting.GlobalShadows = true
-    lighting.EnvironmentDiffuseScale, lighting.EnvironmentSpecularScale = .45, .65
-    local atmosphere = Instance.new("Atmosphere")
-    atmosphere.Name = "KingdomAtmosphere"
-    atmosphere.Density, atmosphere.Haze, atmosphere.Glare = .24, 1.1, .12
-    atmosphere.Color, atmosphere.Decay = Color3.fromHex("dcecff"), Color3.fromHex("a2b9d6")
-    atmosphere.Parent = lighting
-    local bloom = Instance.new("BloomEffect")
-    bloom.Name = "KingdomBloom"
-    bloom.Intensity, bloom.Size, bloom.Threshold = .22, 24, 1.4
-    bloom.Parent = lighting
-    local grade = Instance.new("ColorCorrectionEffect")
-    grade.Name = "KingdomGrade"
-    grade.Contrast, grade.Saturation = .08, .06
-    grade.TintColor = Color3.fromHex("fff5e7")
-    grade.Parent = lighting
 
     sign(map, "גן הקסמים", -12, 10, dark, 8, 6)
     sign(map, "ביצים וחיות", 43, 6, "744484", 12, 7)
