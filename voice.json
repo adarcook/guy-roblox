@@ -1,0 +1,203 @@
+{
+  "synthesis": {
+    "model": "notmax123/BlueTTS2.5-onnx",
+    "revision": "468da64b4a51795a7594a3637727dbaf876b6df2",
+    "style": "voices/libri_male_6209.json",
+    "style_sha256": "b3002eb671627ce4ce3dbad08ddf1cad1ac19d2307e846ca5bc08784efe693f1",
+    "engine_version": "2.5.0",
+    "renikud_revision": "679c56ca449d41873fb8ff7711ddf7563d28198f",
+    "language": "he",
+    "speed": 0.65,
+    "normalize_text": false,
+    "steps": 5,
+    "cfg_scale": 4.0,
+    "silence_duration": 0.0,
+    "pace_blend": null,
+    "pace_dpt_ref": null,
+    "peak_limit": 0.95,
+    "sample_rate": 44100,
+    "subtype": "PCM_16"
+  },
+  "clips": {
+    "home": {
+      "text": "שלום גיא! ברוך הבא לממלכת האותיות. בוא ניגע בשער זוהר!"
+    },
+    "locked": {
+      "text": "איזו תיבה יפה! בוא נפתח קודם שער זוהר."
+    },
+    "collection": {
+      "text": "הנה האוצרות שלך! נוגעים בחבר כדי לשמוע את השם שלו."
+    },
+    "lion_find": {
+      "text": "זאת האות אָלֶף. איפה האריה?"
+    },
+    "lion_play": {
+      "text": "אָלֶף כמו אַ־רְיֵה. נוגעים באריה והוא קופץ!"
+    },
+    "lion_won": {
+      "text": "כל הכבוד גיא! אָלֶף כמו אַרְיֵה. בוא נגיד יחד, אריה! כדי להמשיך, נוגעים בכפתור הירוק בצד ימין למטה."
+    },
+    "balloon_find": {
+      "text": "זאת האות בֵּית. איפה הבלון?"
+    },
+    "balloon_play": {
+      "text": "בֵּית כמו בַּ־לּוֹן. ניגע בכל בלון ונפריח אותו לשמיים!"
+    },
+    "balloon_won": {
+      "text": "איזה יופי! בֵּית כמו בַּלּוֹן. בוא נגיד יחד, בלון! כדי להמשיך, נוגעים בכפתור הירוק בצד ימין למטה."
+    },
+    "camel_find": {
+      "text": "זאת האות גִּימֶל. איפה הגמל?"
+    },
+    "camel_play": {
+      "text": "גִּימֶל כמו גָּ־מָל. ניגע בכל כוכב ונרכב עם הגמל!"
+    },
+    "camel_won": {
+      "text": "הצלחת גיא! גִּימֶל כמו גָּמָל. בוא נגיד יחד, גמל! כדי להמשיך, נוגעים בכפתור הירוק בצד ימין למטה."
+    },
+    "lion_retry": {
+      "text": "ננסה יחד שוב! איפה האריה?"
+    },
+    "balloon_retry": {
+      "text": "ננסה יחד שוב! איפה הבלון?"
+    },
+    "camel_retry": {
+      "text": "ננסה יחד שוב! איפה הגמל?"
+    },
+    "alef": {
+      "text": "אָלֶף",
+      "phonemes": "ʔˈalef",
+      "approval": {
+        "file": "alef.wav",
+        "wav_sha256": "990d1b9839a28a634da44ace2fc2808336c7077d7f6cab4aae697bbb67eee797",
+        "recipe_sha256": "bc25faac683f0f5e5dfb7e415c290d300db639f3c19d447c64c3106c809617f1"
+      }
+    },
+    "bet": {
+      "text": "בֵּית",
+      "phonemes": "bˈet",
+      "approval": {
+        "file": "bet_1.wav",
+        "wav_sha256": "7c9c9bebbe1509a7c5e6e834503a964b37776797d78d0748a174789f58f5dd20",
+        "recipe_sha256": "70eb289ba4368b9d97ff09eb3e25b57d7cfc218d0a04c0cf2f2ec27bba687030"
+      }
+    },
+    "gimel": {
+      "text": "גִּימֶל",
+      "phonemes": "ɡˈimel",
+      "approval": {
+        "file": "gimel.wav",
+        "wav_sha256": "dea641383bb715ea02a5405ce32bcb45f7adbfea839065f621a9806cc963e0b9",
+        "recipe_sha256": "ff51738c92b9afcd4ce1008ce0ea2052c354eddfda32811f3763b8dc3b43bd5a"
+      }
+    },
+    "lion": {
+      "text": "אַרְיֵה",
+      "phonemes": "ʔaʁjˈe",
+      "approval": {
+        "file": "lion.wav",
+        "wav_sha256": "efa8b0ba1de5904a44fc910b4f73eaf1c54ad40101fbc6266426cb6b1014e08b",
+        "recipe_sha256": "f85f7fb8cc920519b61ebafc542b66f8826d7081af260d386585e4c7f12cb34e"
+      }
+    },
+    "sun": {
+      "text": "שֶׁמֶשׁ",
+      "phonemes": "ʃˈemeʃ",
+      "approval": {
+        "file": "sun.wav",
+        "wav_sha256": "58973d94f6bac4b0ef148f04c5c4a60693032de51f7e3b439f3904c6016c594d",
+        "recipe_sha256": "1ab0096aeeddf0f9ecd51d469d893263dfd1f1ecf643222c43a1314318d102c8"
+      }
+    },
+    "airplane": {
+      "text": "אֲוִירוֹן",
+      "phonemes": "ʔaviʁˈon",
+      "approval": {
+        "file": "airplane.wav",
+        "wav_sha256": "86b5c74b86b2e504362d182d93a2ed4d11193896d3bd7921cc3a84c7c5f54b57",
+        "recipe_sha256": "38c1e77317a1b58fcf964daa2d9c0680923a8a6f5b0201960aa9780fb07769d4"
+      }
+    },
+    "balloon": {
+      "text": "בַּלּוֹן",
+      "phonemes": "balˈon",
+      "approval": {
+        "file": "balloon.wav",
+        "wav_sha256": "34a75ee72e5394b660484c4a6981e19039eb651bace8aeaa6079dbb54531e6ec",
+        "recipe_sha256": "2768a06211720f91d3cc9efb5518cf8e29750fee4b2767fea02ab734d02fcb13"
+      }
+    },
+    "house": {
+      "text": "בַּיִת",
+      "phonemes": "bˈajit",
+      "approval": {
+        "file": "house.wav",
+        "wav_sha256": "d63779ed49a93553ff88c57f37907ab4e6c5179933c51bd381f012ffe7a8fa3f",
+        "recipe_sha256": "20fe6e08d1fffac10af1e75cafb5514d811d4713a6f82688cae37a48cad2e382"
+      }
+    },
+    "camel": {
+      "text": "גָּמָל",
+      "phonemes": "ɡamˈal",
+      "approval": {
+        "file": "camel.wav",
+        "wav_sha256": "6e0b5d6a21a3f7fa553012195f74d6b788be8fa417542d9659aa53b7094f3354",
+        "recipe_sha256": "290ce6691a8b40ce6aa7b2baaf9e4cc4d036e1e3dab73dad99b2f0c3f5987b0d"
+      }
+    },
+    "guitar": {
+      "text": "גִּיטָרָה",
+      "phonemes": "ɡitˈaʁa",
+      "approval": {
+        "file": "guitar.wav",
+        "wav_sha256": "a81b342c20fb8b41eecf08bd66cd9e2cff7ba68d32cf68c5c508dcac26150401",
+        "recipe_sha256": "84d54205ac9a2c6bcbcff2bae52f543d14eda579c5fb2b111ced0edd44889cd5"
+      }
+    },
+    "mem": {
+      "text": "מֵם",
+      "phonemes": "mˈem",
+      "approval": {
+        "file": "mem.wav",
+        "wav_sha256": "6e83250dda1fa0854c48f75be15325ad85de0f34c63b204a902da3e4114707bc",
+        "recipe_sha256": "4bb234d79ac0cb6a8ce39acb96f0bf19b20b1793614fb09b594a9c0c3c703a1c"
+      }
+    },
+    "water": {
+      "text": "מַיִם",
+      "phonemes": "mˈajim",
+      "approval": {
+        "file": "water.wav",
+        "wav_sha256": "a207da19ed3bbd5b20469ee19f46922eca348dac67321ede1adffd72524aacbc",
+        "recipe_sha256": "8451e40c501b0b06bdd623fc377d4d80bf8567d57311c7ecf2412113ecc07d9c"
+      }
+    },
+    "gift": {
+      "text": "מַתָּנָה",
+      "phonemes": "matanˈa",
+      "approval": {
+        "file": "gift.wav",
+        "wav_sha256": "99391bef9e75f498db3385a4e9a918fb502afdd1159e6cb9a8b728224dcc5bcc",
+        "recipe_sha256": "a23f95b09146ea81815cb1520fa5de5a2f1d0ce0f3a9dc100ef1803c13881173"
+      }
+    },
+    "shin": {
+      "text": "שִׁין",
+      "phonemes": "ʃˈin",
+      "approval": {
+        "file": "shin.wav",
+        "wav_sha256": "a761191b94256589b68ed5cb707eab336a298b67606f1b967797c18f4b15fd28",
+        "recipe_sha256": "4d4d0545fbcc24c26aad3414ae3ff56c91a7d628d4a1b0f4027d482587eb0ef9"
+      }
+    },
+    "shalom": {
+      "text": "שָׁלוֹם",
+      "phonemes": "ʃalˈom",
+      "approval": {
+        "file": "shalom.wav",
+        "wav_sha256": "8540847e048d85850a8e1b7ccfd29ec5abdc7dcfd3085f2ccc4f66856c481682",
+        "recipe_sha256": "5a0f6dd00a75211a36c75535b8a9832dd5c8c803b95dd5b9078cb719fd20f89d"
+      }
+    }
+  }
+}

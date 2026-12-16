@@ -1,2 +1,3 @@
--- Only owner-approved IDs granted to the Guy universe. See docs/VOICE.md.
-return {}
+-- Generated from voice.json by scripts/voice.py --sync-map.
+return {
+}

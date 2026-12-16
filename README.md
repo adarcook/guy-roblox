@@ -1,24 +1,25 @@
 # Guy's Letter World — ממלכת האותיות
 
-Private Guy Playtest • V1 candidate • **Hebrew narration pending**. Track [issue 1](https://github.com/adarcook/guy-roblox/issues/1). [Play with an authorized account](https://www.roblox.com/games/118015300151543).
+Private Guy Playtest. The running island opens by default. Alternate between two training flags to build speed, follow the coin trail, and hatch a lion and a camel at the nest. The animals follow the avatar and add speed. Explore three landmarks to discover Hebrew words. The purple gate leads to the original letter adventures and collection.
+
+[Play with an authorized account](https://www.roblox.com/games/118015300151543) · [Playtest checklist](docs/PLAYTEST.md) · [Hebrew narration](docs/VOICE.md)
 
 ## Build and verify
 
-Use Rojo 7.7.1 and Lune 0.11.1 on PATH. Create build/ first.
+Use Rojo 7.7.1 and Lune 0.11.1 on PATH. Run from the repository root.
 
-```
+```powershell
+New-Item -ItemType Directory -Force build | Out-Null
 rojo build default.project.json -o build/playtest.rbxl
 lune run tests/rules.luau
+python -m unittest discover -s tests
 ```
 
-Open that output in Studio and press F5. Standalone files keep session progress only. The warning at the bottom indicates unconfirmed cloud storage. Do not enable Studio access to live data for this check.
+Open `build/playtest.rbxl` in Roblox Studio and press F5. Local Studio progress lasts for the session. The published private place uses the existing `GuyCollection_v1` DataStore. GitHub Actions builds the place and runs tests on PRs. The existing guarded publication step runs on main.
 
-GitHub Actions builds, verifies the artifact and runs tests on PRs and main. Pushes and manual runs on main publish to the guarded Guy universe and place in scripts/publish.py via ROBLOX_API_KEY. To roll back, revert the affected commits and run the same checks on main. Never commit credentials or place files.
+## Game and data
 
-## How to extend
-
-- Append a stable id to src/shared/Levels.luau. Order controls unlocking. Include one Hebrew word starting with its letter, three distinct model keys including the answer, theme, hint, action and count. Keep old ids stable to preserve collections. Home and collection paginate in threes.
-- Add the model in client/Art.luau at the local origin facing +Z, about five studs tall. Scene handles camera, projections and islands. Reuse jump (1), release (3) or ride (3) in Actions. Add a new handler only for a new interaction. Server validates distinct touches and ride order.
-- Main coordinates UI, Actions and Audio. Add approved voice keys following [VOICE](docs/VOICE.md). Meshes are original procedural geometry. Music sequences the bundled Roblox volume_slider.ogg cue. Feedback uses bundled action_jump.mp3 within Roblox. No external model or audio IDs ship.
-- Shared Game owns transitions. Server Session holds a state per Player and uses UserId with UpdateAsync in GuyCollection_v1. Progress merges earned keys monotonically, so a failed read cannot erase existing unlocks. Retry dirty writes every 30 seconds and on exit. No microphone, commerce or custom chat.
-- Extend tests/rules.luau and [tablet checks](docs/PLAYTEST.md). Automated restore checks exercise state serialization logic in memory. Verify cloud persistence separately.
+- `src/shared/SimulatorConfig.luau` owns the economy and interaction positions. Keep pickup indices and word IDs stable as the island expands. `Simulator.luau` calculates balances and progression from earned pickup IDs, discovered word IDs, and the highest egg tier. Spending follows the fixed hatch order. Both pets' boosts apply and the latest pet follows the player.
+- `src/server/RunningIsland.luau` builds the original 3D island. `Session.server.luau` handles spawn, proximity actions, rewards, and the existing cloud save. Each pickup can earn once per player. Save updates union earned IDs and retain the best training and egg progress alongside the original adventure keys.
+- `src/client/SimulatorView.client.luau` displays the counters, feedback and follower using the avatar camera and Roblox's built-in touch controls. It reuses the existing models and audio module. `voice.json` is the source for the reviewed recordings and published IDs.
+- The original adventures use `Levels.luau`, `Game.luau`, `Scene.luau`, and `Actions.luau`. Preserve level IDs and add a stable ID when extending the collection. The home screen inside the gate returns to the island.
