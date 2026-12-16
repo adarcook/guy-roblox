@@ -99,6 +99,8 @@ local abilityButton = label("HeroAbility", UDim2.new(.5, 0, 1, -74), UDim2.fromO
 abilityButton.AnchorPoint = Vector2.new(.5, 1)
 abilityButton.Visible = false
 abilityButton.Active = true
+local abilityButtonColor = abilityButton.BackgroundColor3
+local abilityCoolingDown = false
 local upgradeConstraint = Instance.new("UITextSizeConstraint", upgrade)
 upgradeConstraint.MinTextSize, upgradeConstraint.MaxTextSize = 14, 22
 local upgradeScale = Instance.new("UIScale", upgrade)
@@ -388,7 +390,9 @@ local function stats()
     local heroIcon = if selectedHero == "lion" then "🦁" elseif selectedHero == "balloon" then "🎈" elseif selectedHero == "camel" then "🐪" else "🐾"
     pets.Text = heroIcon .. "  ↻"
     abilityButton.Visible = root.Enabled and (selectedHero == "balloon" or selectedHero == "camel")
-    abilityButton.Text = if selectedHero == "balloon" then "🎈  ⬆" else if player:GetAttribute("GuyMounted") then "🐪  לרדת" else "🐪  לרכוב"
+    abilityButton.Text = if abilityCoolingDown then "⌛  רגע…" else if selectedHero == "balloon" then "🎈  ⬆" else if player:GetAttribute("GuyMounted") then "🐪  לרדת" else "🐪  לרכוב"
+    abilityButton.BackgroundColor3 = if abilityCoolingDown then Color3.fromHex("6f7e86") else abilityButtonColor
+    abilityButton.AutoButtonColor = not abilityCoolingDown
     local hero = if selectedHero == "lion" or selectedHero == "balloon" or selectedHero == "camel" then selectedHero else "lion"
     local heroKey = string.upper(string.sub(hero, 1, 1)) .. string.sub(hero, 2)
     local level = player:GetAttribute("Guy" .. heroKey .. "Level") or 1
@@ -487,9 +491,15 @@ end)
 abilityButton.Activated:Connect(function()
     if not abilityButton.Active then return end
     abilityButton.Active = false
+    abilityCoolingDown = true
+    stats()
     ReplicatedStorage:WaitForChild("HeroAbility"):FireServer()
     task.delay(2.5, function()
-        if abilityButton.Parent then abilityButton.Active = true end
+        if abilityButton.Parent then
+            abilityButton.Active = true
+            abilityCoolingDown = false
+            stats()
+        end
     end)
 end)
 replay.Activated:Connect(function()
