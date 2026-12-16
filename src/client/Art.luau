@@ -111,7 +111,10 @@ end
 
 function Art.item(parent,id,index)
     local m = Art.model(parent,id)
-    if id=="lion" then
+    if id=="lion" and parent:IsA("WorldModel") then
+        -- Recognition cards use the self-contained model, not an imported world mesh.
+        animal(m,id)
+    elseif id=="lion" then
         -- Creator Store: Lion Legendary Pet by Mysterious022100 (108443796378108).
         local asset = game:GetService("ReplicatedStorage"):WaitForChild("Lion"):Clone()
         asset.Parent = m
