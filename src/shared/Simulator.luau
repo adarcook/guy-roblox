@@ -122,6 +122,26 @@ function Simulator.hasLion(state)
     return record ~= nil and record.completed == true
 end
 
+-- Encounter state is session-local; time and proximity are supplied by the server.
+function Simulator.guardianStep(state, battle, nearby, now)
+    if battle.won then return nil end
+    if not nearby then
+        battle.nextHit, battle.hits = nil, 0
+        return nil
+    end
+    if not Simulator.hasLion(state) then return "locked" end
+    if not battle.nextHit then
+        battle.nextHit = now + Config.guardian.interval
+        battle.hits = 0
+        return "start", 0
+    end
+    if now < battle.nextHit then return nil end
+    battle.hits += 1
+    battle.nextHit = now + Config.guardian.interval
+    battle.won = battle.hits >= Config.guardian.hits
+    return if battle.won then "won" else "hit", battle.hits
+end
+
 function Simulator.hatch(state)
     local egg = Config.eggs[state.eggs + 1]
     if not egg then return nil, "complete" end
