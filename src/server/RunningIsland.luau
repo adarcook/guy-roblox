@@ -94,9 +94,14 @@ function Island.build(config)
     end
 
     plate(map, "Plaza", "fce1ab", 0, .11, 23, 43, .22, 30)
-    plate(map, "Track", "bc7762", -55, .075, -8, 24, .15, 49)
-    for _, x in {-66, -44} do plate(map, "TrackEdge", cream, x, .16, -8, .39, .15, 49) end
-    for z = -30, 13, 7 do plate(map, "TrackStripe", "f7bca4", -55, .17, z, .7, .1, 3.4) end
+    -- A garden replaces the obsolete race track; existing pickup routes stay intact.
+    plate(map, "GardenCourt", "e8d7b5", -55, .08, -8, 24, .16, 49)
+    for _, x in {-66, -44} do
+        for z = -28, 12, 8 do
+            part(map, "GardenCrystal", "9be8ff", point(x, 1.5, z), Vector(1.3, 3, 1.3), false, nil, Enum.Material.Neon)
+            plate(map, "CrystalBase", "8b83b6", x, .35, z, 2.4, .7, 2.4)
+        end
+    end
     line(map, point(-20, .06, 23), point(-54, .06, 16), 8, trail)
     line(map, point(20, .06, 23), point(43, .06, 15), 8, trail)
     line(map, point(0, .06, 33), point(0, .06, 58), 9, trail)
@@ -121,21 +126,60 @@ function Island.build(config)
         part(map, "LilyPad", "69af70", point(x, .17, z), Vector(1.4, .18, 1.4), false, Enum.PartType.Ball)
     end
 
-    -- A distant castle frames the lookout without blocking the existing routes.
-    for _, side in {-1, 1} do
-        local x = side * 19
-        part(map, "CastleTower", "e8d6f5", point(x, 10, -78), Vector(9, 20, 9), false)
-        part(map, "TowerRoof", "a865d0", point(x, 21, -78), Vector(11, 3, 11), false)
-        part(map, "TowerCrown", "704eaa", point(x, 23, -78), Vector(7, 2, 7), false)
-        part(map, "Flagpole", "e6b748", point(x, 27, -78), Vector(.35, 7, .35), false)
-        part(map, "Flag", "f187a8", point(x + 2, 29, -78), Vector(4, 2.5, .25), false)
-        for y = 6, 16, 10 do
-            part(map, "TowerWindow", "70cce1", point(x, y, -73.4), Vector(2, 3, .2), false, nil, Enum.Material.Neon)
+    -- The castle is a distant landmark, outside the pickup and challenge routes.
+    local castle = group(map, "Castle")
+    local stone, roof, gold = "f4e5f2", "7955b8", "ffd36e"
+    local function tower(x, z, height, diameter)
+        local shaft = part(castle, "Tower", stone, point(x, height / 2, z),
+            Vector(height, diameter, diameter), false, Enum.PartType.Cylinder)
+        shaft.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+        local rim = part(castle, "GoldCornice", gold, point(x, height, z),
+            Vector(.7, diameter + 1.4, diameter + 1.4), false, Enum.PartType.Cylinder)
+        rim.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+        for i = 0, 5 do
+            local width = diameter + 2 - i * (diameter + 1) / 6
+            local tier = part(castle, "RoofTier", roof, point(x, height + 1 + i * 1.2, z),
+                Vector(1.4, width, width), false, Enum.PartType.Cylinder)
+            tier.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+        end
+        part(castle, "Finial", gold, point(x, height + 8, z), Vector(1.4, 1.4, 1.4), false, Enum.PartType.Ball)
+        for y = 6, height - 3, 7 do
+            part(castle, "WindowFrame", gold, point(x, y, z + diameter / 2), Vector(2.7, 4.2, .45), false)
+            part(castle, "Window", "8bd9f5", point(x, y, z + diameter / 2 + .3), Vector(2, 3.5, .2), false, nil, Enum.Material.Neon)
         end
     end
-    part(map, "CastleWall", "f4e5f2", point(0, 8, -79), Vector(30, 16, 4), false)
-    part(map, "CastleRoof", "ac75ca", point(0, 17, -79), Vector(32, 2, 6), false)
-    part(map, "CastleDoor", "73519e", point(0, 4, -76.8), Vector(8, 8, .3), false)
+    part(castle, "Keep", stone, point(0, 13, -82), Vector(30, 26, 10), false)
+    tower(0, -84, 34, 11)
+    for _, side in {-1, 1} do
+        tower(side * 19, -79, 23, 10)
+        part(castle, "Wall", stone, point(side * 10, 8, -76), Vector(15, 16, 4), false)
+        for i = 0, 3 do
+            part(castle, "Battlement", stone, point(side * (4 + i * 4), 17, -76), Vector(2.4, 2.5, 4), false)
+        end
+        part(castle, "Banner", "e77eae", point(side * 8, 10, -73.7), Vector(3, 7, .25), false)
+    end
+    part(castle, "GateFrame", gold, point(0, 5, -73.5), Vector(9, 10, .6), false)
+    part(castle, "Gate", roof, point(0, 4.5, -73), Vector(7, 9, .5), false)
+    part(castle, "GateArch", gold, point(0, 9.5, -73.4), Vector(9, 4, .7), false, Enum.PartType.Ball)
+    part(castle, "GateGem", "a4efff", point(0, 10, -72.9), Vector(2, 2, .6), false, Enum.PartType.Ball, Enum.Material.Neon)
+
+    -- A decorative fountain gives the garden a moving focal point.
+    local fountain = group(map, "Fountain")
+    local basin = part(fountain, "Basin", "a5a0cf", point(-55, .45, -8), Vector(.9, 10, 10), false, Enum.PartType.Cylinder)
+    basin.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+    local water = part(fountain, "Water", "66d4ee", point(-55, .95, -8), Vector(.18, 8.7, 8.7), false, Enum.PartType.Cylinder, Enum.Material.Glass)
+    water.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+    local spout = part(fountain, "Spout", gold, point(-55, 2.4, -8), Vector(1.3, 3, 1.3), false)
+    local spray = Instance.new("ParticleEmitter")
+    spray.Color = ColorSequence.new(Color3.fromHex("b9f4ff"))
+    spray.LightEmission = .4
+    spray.Rate = 24
+    spray.Lifetime = NumberRange.new(.65, 1)
+    spray.Speed = NumberRange.new(9, 12)
+    spray.Acceleration = Vector(0, -25, 0)
+    spray.SpreadAngle = Vector2.new(25, 25)
+    spray.Size = NumberSequence.new(.35, .08)
+    spray.Parent = spout
     for _, spec in {{-72, 37}, {65, 38}, {-70, -48}, {74, -58}, {-38, -75}, {38, -80}} do
         part(map, "Hill", "78ba70", point(spec[1], -.5, spec[2]), Vector(18, 7, 15), false, Enum.PartType.Ball)
     end
@@ -146,7 +190,7 @@ function Island.build(config)
         end
     end
 
-    sign(map, "אי הריצה", -12, 10, dark, 8, 6)
+    sign(map, "גן הקסמים", -12, 10, dark, 8, 6)
     sign(map, "ביצים וחיות", 43, 6, "744484", 12, 7)
     sign(map, "ממלכת האותיות", 0, 62, "674a91", 14, 8)
     sign(map, "מצפור", 0, -83, dark, 9)
