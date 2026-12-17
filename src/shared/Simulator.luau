@@ -113,19 +113,24 @@ function Simulator.merge(old, earned)
 end
 
 function Simulator.canEnterCastle(state)
-    return Simulator.hasLearned(state, "lion")
-        and Simulator.hasLearned(state, "balloon")
-        and Simulator.hasLearned(state, "camel")
-        and state.rewards[Config.rewardIds.guardianVictory] == true
+    for _, letter in Config.worldOneLetters do
+        if not Simulator.hasLearned(state, letter) then return false end
+    end
+    return state.rewards[Config.rewardIds.guardianVictory] == true
         and state.worldProgress.balloonUsed == true
         and state.rewards[Config.rewardIds.skyTreasure] == true
         and state.worldProgress.camelRode == true
         and state.rewards[Config.rewardIds.desertTreasure] == true
 end
 
+-- The next world unlocks from the existing persisted completion reward.
+-- No separate flag or DataStore migration is needed.
+function Simulator.hasCompletedWorldOne(state)
+    return state.rewards[Config.rewardIds.worldOne] == true
+end
+
 function Simulator.canCompleteWorldOne(state)
-    if not Simulator.canEnterCastle(state) or state.rewards[Config.rewardIds.worldOne] then return false end
-    return true
+    return Simulator.canEnterCastle(state) and not Simulator.hasCompletedWorldOne(state)
 end
 
 function Simulator.speed(state)

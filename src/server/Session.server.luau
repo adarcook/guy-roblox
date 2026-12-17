@@ -65,7 +65,7 @@ local function updatePlayer(player, session)
     player:SetAttribute("GuyLionLevel", state.lionLevel)
     player:SetAttribute("GuyBalloonLevel", state.balloonLevel)
     player:SetAttribute("GuyCamelLevel", state.camelLevel)
-    player:SetAttribute("GuyWorldOneComplete", state.rewards[Config.rewardIds.worldOne] == true)
+    player:SetAttribute("GuyWorldOneComplete", Simulator.hasCompletedWorldOne(state))
     if player:GetAttribute("GuyMounted") == nil then player:SetAttribute("GuyMounted", false) end
 end
 
@@ -103,7 +103,7 @@ local function join(player)
     player:SetAttribute("GuyAdventure", false)
     player:SetAttribute("GuyGuardianWon", false)
     player:SetAttribute("GuyMounted", false)
-    castleGate.CanCollide = not session.simulator.rewards[Config.rewardIds.worldOne]
+    castleGate.CanCollide = not Simulator.hasCompletedWorldOne(session.simulator)
     castleGate.Transparency = if castleGate.CanCollide then 0 else .7
     player:SetAttribute("GuyFoundAnimal", next(session.simulator.words) ~= nil)
     for id, record in session.simulator.learning do
@@ -263,12 +263,13 @@ task.spawn(function()
             end
             session.visited = visited
 
-            if atCastle and not session.simulator.rewards[Config.rewardIds.worldOne] then
+            if atCastle and not Simulator.hasCompletedWorldOne(session.simulator) then
                 if Simulator.canEnterCastle(session.simulator) then
                     if not session.finalActive then
                         session.finalActive, session.finalIndex = true, 1
-                        session.challenge = "lion"
-                        cue:FireClient(player, "finalQuestion", "lion")
+                        local firstLetter = Config.worldOneLetters[1]
+                        session.challenge = firstLetter
+                        cue:FireClient(player, "finalQuestion", firstLetter)
                     end
                 elseif os.clock() >= (session.castleHintAt or 0) then
                     session.castleHintAt = os.clock() + 5
@@ -431,8 +432,8 @@ answer.OnServerEvent:Connect(function(player, id, choice)
         end
         if session.finalActive then
             session.finalIndex += 1
-            if session.finalIndex <= 3 then
-                local nextLetter = Config.heroes[session.finalIndex]
+            if session.finalIndex <= #Config.worldOneLetters then
+                local nextLetter = Config.worldOneLetters[session.finalIndex]
                 session.challenge = nextLetter
                 task.delay(.8, function()
                     if player.Parent == Players and session.finalActive then cue:FireClient(player, "finalQuestion", nextLetter) end
