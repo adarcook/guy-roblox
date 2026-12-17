@@ -1,6 +1,9 @@
 -- Positions are X/Y/Z offsets from the center of the running island.
+local worldOneLetters = {"lion", "balloon", "camel"}
 return {
-    heroes = {"lion", "balloon", "camel"},
+    -- The finale keeps its own letter order when later worlds add heroes.
+    worldOneLetters = worldOneLetters,
+    heroes = table.clone(worldOneLetters),
     coins = {
         {0, 7}, {0, -1}, {-5, -10}, {-13, -19}, {-25, -29}, {-38, -38},
         {-49, -53}, {-39, -63}, {-25, -68}, {-9, -71}, {8, -69}, {24, -64},
