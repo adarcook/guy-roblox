@@ -116,8 +116,37 @@ local island, spawn, eggs, gate = builder.build(Config)
 assert(island.Parent == testWorkspace and spawn:IsA("SpawnLocation") and spawn.Neutral)
 assert(island.Scenery.Meadow.CanCollide and spawn.Position.Y > island.Scenery.Meadow.Position.Y)
 assert(#island.Coins:GetChildren() == #Config.coins)
+for _, name in {"ForestReach", "DesertReach", "CastleRidge", "CoastalReach"} do
+    assert(island.Scenery:FindFirstChild(name), "Missing expanded route: " .. name)
+end
+for _, name in {"ForestRamp", "DesertRamp", "RidgeRamp", "CoastalRamp"} do
+    local ramp = island.Scenery:FindFirstChild(name, true)
+    assert(ramp and ramp.Shape == roblox.Enum.PartType.Wedge and ramp.CanCollide, "Missing walkable ramp: " .. name)
+end
+local forestShelf = island.Scenery.ForestReach.ForestShelf
+local desertShelf = island.Scenery.DesertReach.DesertShelf
+local ridgeShelf = island.Scenery.CastleRidge.RidgeShelf
+local coastalShelf = island.Scenery.CoastalReach.CoastalShelf
+assert(math.abs(forestShelf.Position.X + forestShelf.Size.Y / 2 + 103) < .01, "Forest shelf must meet its ramp crest")
+assert(math.abs(desertShelf.Position.X - desertShelf.Size.Y / 2 - 103) < .01, "Desert shelf must meet its ramp crest")
+assert(math.abs(ridgeShelf.Position.Z + ridgeShelf.Size.Z / 2 - 398) < .01, "Ridge shelf must meet its ramp crest")
+assert(math.abs(coastalShelf.Position.Z - coastalShelf.Size.Z / 2 - 620) <= 1, "Coastal shelf must meet its ramp crest")
+local originalArea = island.Scenery.Meadow.Size.X * island.Scenery.Meadow.Size.Z
+local playableArea = originalArea
+for _, shelf in {forestShelf, desertShelf, ridgeShelf, coastalShelf} do
+    playableArea += math.pi * shelf.Size.Y * shelf.Size.Z / 4
+end
+local expansionRatio = playableArea / originalArea
+assert(expansionRatio >= 3 and expansionRatio <= 5, "Playable shelves should add 3 to 5 times the original meadow area")
 assert(#island.Scenery.StarTrail:GetChildren() > 0)
-assert(island.Scenery:FindFirstChild("HiddenGrotto"))
+local hiddenGrotto = island.Scenery.ForestReach:FindFirstChild("HiddenGrotto")
+assert(hiddenGrotto, "Existing secret grotto should be discoverable from the forest route")
+local secretStar = Config.secretStar.position
+local firstCoin = island.Coins:FindFirstChild("1")
+local islandOrigin = roblox.Vector3.new(firstCoin.Position.X - Config.coins[1][1], 0, firstCoin.Position.Z - Config.coins[1][2])
+local secretX, secretZ = secretStar[1] - (forestShelf.Position.X - islandOrigin.X), secretStar[2] - (forestShelf.Position.Z - islandOrigin.Z)
+local secretShelfRatio = (secretX / (forestShelf.Size.Y / 2)) ^ 2 + (secretZ / (forestShelf.Size.Z / 2)) ^ 2
+assert(secretShelfRatio < .7, "Secret star must sit well inside the forest shelf")
 assert(not island:FindFirstChild("Flags"))
 assert(#island.Words:GetChildren() == 3)
 assert(eggs:IsA("ProximityPrompt") and eggs.ClickablePrompt and eggs.MaxActivationDistance > 8)

@@ -33,10 +33,38 @@ local function line(parent, a, b, width, colour)
     item.Material = Enum.Material.Cobblestone
 end
 
-local function sign(parent, caption, x, z, color, width, y)
+local function ovalPart(parent, name, color, x, y, z, width, depth, height, solid, material)
+    local item = part(parent, name, color, point(x, y, z), Vector(height, width, depth), solid, Enum.PartType.Cylinder, material)
+    item.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+    return item
+end
+
+local function landShelf(parent, name, x, z, width, depth, surfaceY, material, color)
+    ovalPart(parent, name .. "Rock", "718397", x, surfaceY - 2.5, z, width + 2, depth + 2, 5, true, Enum.Material.Slate)
+    ovalPart(parent, name, color, x, surfaceY + .06, z, width, depth, .12, true, material)
+    return surfaceY + .12
+end
+
+local function ramp(parent, name, a, b, width, lowY, highY)
+    local direction = Vector(b[1] - a[1], 0, b[2] - a[2])
+    local middle = point((a[1] + b[1]) / 2, (lowY + highY) / 2, (a[2] + b[2]) / 2)
+    local item = part(parent, name, "b9a58a", middle, Vector(width, highY - lowY, direction.Magnitude + 1), true, Enum.PartType.Wedge, Enum.Material.Cobblestone)
+    item.CFrame = CFrame.lookAt(middle, middle - direction.Unit)
+    return item
+end
+
+local function trailPath(parent, points, width, y, colour)
+    for index = 2, #points do
+        local a, b = points[index - 1], points[index]
+        line(parent, point(a[1], y, a[2]), point(b[1], y, b[2]), width, colour or trail)
+    end
+end
+
+local function sign(parent, caption, x, z, color, width, y, groundY)
     y = y or 5.5
-    plate(parent, "SignPost", wood, x, y / 2, z, .55, y, .55)
-    local board = plate(parent, "Sign", color, x, y, z, width, 2.65, .62)
+    groundY = groundY or 0
+    plate(parent, "SignPost", wood, x, groundY + y / 2, z, .55, y, .55)
+    local board = plate(parent, "Sign", color, x, groundY + y, z, width, 2.65, .62)
     board.CanCollide, board.CanQuery = false, false
     for _, face in {Enum.NormalId.Front, Enum.NormalId.Back} do
         local gui = Instance.new("SurfaceGui")
@@ -52,7 +80,7 @@ local function sign(parent, caption, x, z, color, width, y)
     end
 end
 
-local function tree(parent, x, z, scale, color)
+local function tree(parent, x, z, scale, color, groundY)
     -- Creator Store: Fantasy Voxel Trees Pack by silestiarii (118286549704362).
     local templates = game:GetService("ReplicatedStorage"):WaitForChild("FantasyTrees")
     local names = {"AncientTree_M", "BlossomTree_M", "CloudTree_M", "CrystalTree_M", "FairyTree_M", "MushroomTree_M"}
@@ -62,7 +90,7 @@ local function tree(parent, x, z, scale, color)
     local _, originalSize = tree:GetBoundingBox()
     tree:ScaleTo(tree:GetScale() * (14 * scale / originalSize.Y))
     local bounds, size = tree:GetBoundingBox()
-    tree:PivotTo(tree:GetPivot() + (point(x, size.Y / 2, z) - bounds.Position))
+    tree:PivotTo(tree:GetPivot() + (point(x, (groundY or 0) + size.Y / 2, z) - bounds.Position))
     for _, item in tree:GetDescendants() do
         if item:IsA("BasePart") then
             item.Anchored = true
@@ -113,11 +141,11 @@ function Island.decorateEnvironment()
     terrain.WaterTransparency = .25
     terrain.WaterReflectance = .45
     terrain.WaterWaveSize, terrain.WaterWaveSpeed = .18, 12
-    -- Four strips leave the island and lookout collision geometry untouched.
-    for _, spec in {{-145, -5, 110, 396}, {145, -5, 110, 396}, {0, 140, 180, 120}, {0, -155, 180, 90}} do
+    -- The expanded island keeps water below its four new shore routes.
+    for _, spec in {{-220, -5, 110, 480}, {220, -5, 110, 480}, {0, 178, 480, 110}, {0, -205, 480, 110}} do
         terrain:FillBlock(CFrame.new(point(spec[1], -7, spec[2])), Vector(spec[3], 4, spec[4]), Enum.Material.Water)
     end
-    for _, spec in {{-125, -60, 28}, {130, -72, 34}, {-125, 30, 22}, {125, 35, 25}, {0, -145, 38}} do
+    for _, spec in {{-253, -62, 42}, {257, -72, 46}, {-205, 180, 36}, {205, 172, 38}, {0, -288, 56}} do
         terrain:FillBall(point(spec[1], -8, spec[2]), spec[3], Enum.Material.Rock)
         terrain:FillBall(point(spec[1], -4, spec[2]), spec[3] * .82, Enum.Material.Grass)
     end
@@ -151,14 +179,42 @@ function Island.build(config)
     local starTrail = group(map, "StarTrail")
     plate(map, "IslandRock", rock, 0, -6.5, -9, 166, 9, 164).Material = Enum.Material.Slate
     plate(map, "Meadow", grass, 0, -1.1, -9, 168, 2.2, 166).Material = Enum.Material.Grass
-    plate(map, "Sea", "4fadc5", 0, -10, -5, 415, 2, 400)
-    for _, x in {-83, 83} do
-        plate(map, "Hedge", green, x, 1, -9, 2.5, 2.2, 165)
+    plate(map, "Sea", "4fadc5", 0, -10, -5, 650, 2, 650)
+    plate(map, "Hedge", green, -83, 1, -70, 2.5, 2.2, 40)
+    plate(map, "Hedge", green, -83, 1, 23.5, 2.5, 2.2, 99)
+    plate(map, "Hedge", green, 83, 1, -79, 2.5, 2.2, 22)
+    plate(map, "Hedge", green, 83, 1, 15.5, 2.5, 2.2, 115)
+    plate(map, "Hedge", green, 19.25, 1, -90, 17.5, 2.2, 2.8)
+    plate(map, "Hedge", green, 68.75, 1, -90, 29.5, 2.2, 2.8)
+    for _, x in {-46.25, 46.25} do
+        plate(map, "Hedge", green, x, 1, 72, 72.5, 2.2, 2.8)
     end
-    plate(map, "Hedge", green, 0, 1, 72, 165, 2.2, 2.8)
-    for _, side in {-1, 1} do
-        plate(map, "Hedge", green, 47 * side, 1, -90, 73, 2.2, 2.8)
-    end
+
+    -- Four connected shelves bring walkable ground to about three times the original meadow.
+    local forest = group(map, "ForestReach")
+    local forestY = landShelf(forest, "ForestShelf", -157, -42, 108, 140, 3, Enum.Material.Grass, "689f60")
+    ramp(map, "ForestRamp", {-77, -38}, {-103, -38}, 14, 0, forestY)
+    trailPath(map, {{-57, -34}, {-71, -37}, {-78, -38}}, 6, .16)
+    trailPath(forest, {{-103, -38}, {-117, -19}, {-145, -9}, {-176, -17}, {-194, -39}, {-189, -62}, {-166, -82}, {-139, -76}, {-118, -59}, {-103, -38}}, 6, forestY + .08)
+    trailPath(forest, {{-145, -9}, {-158, -3}, {-168, -2}, {-178, -3}}, 5, forestY + .08)
+
+    local desert = group(map, "DesertReach")
+    local desertY = landShelf(desert, "DesertShelf", 157, -51, 108, 140, 2.4, Enum.Material.Sand, "dfc57e")
+    ramp(map, "DesertRamp", {77, -56}, {103, -56}, 14, 0, desertY)
+    trailPath(map, {{54, -54}, {65, -55}, {77, -56}}, 6, .16)
+    trailPath(desert, {{103, -56}, {115, -36}, {143, -28}, {172, -38}, {192, -58}, {183, -81}, {155, -99}, {128, -88}, {110, -67}, {103, -56}}, 6, desertY + .08, "c4a66e")
+
+    local ridge = group(map, "CastleRidge")
+    local ridgeY = landShelf(ridge, "RidgeShelf", 0, -177, 180, 110, 2.1, Enum.Material.Grass, "668c62")
+    ramp(map, "RidgeRamp", {40, -91}, {40, -122}, 12, 0, ridgeY)
+    trailPath(map, {{20, -76}, {28, -84}, {40, -91}}, 6, .16)
+    trailPath(ridge, {{40, -122}, {60, -139}, {65, -160}, {46, -180}, {16, -185}, {-14, -175}, {-42, -154}, {-34, -129}, {0, -122}, {40, -122}}, 6, ridgeY + .08)
+
+    local coast = group(map, "CoastalReach")
+    local coastY = landShelf(coast, "CoastalShelf", 0, 164, 180, 130, 1.5, Enum.Material.Sand, "d8c28c")
+    ramp(map, "CoastalRamp", {0, 74}, {0, 100}, 16, 0, coastY)
+    trailPath(map, {{0, 64}, {0, 74}}, 6, .16)
+    trailPath(coast, {{0, 100}, {-22, 108}, {-38, 132}, {-42, 160}, {-26, 185}, {0, 202}, {29, 187}, {43, 160}, {38, 134}, {20, 108}, {0, 100}}, 6, coastY + .08, "c5ae85")
 
     plate(map, "Plaza", "fce1ab", 0, .11, 23, 43, .22, 30).Material = Enum.Material.Pavement
     -- A garden replaces the obsolete race track; existing pickup routes stay intact.
@@ -192,24 +248,40 @@ function Island.build(config)
     } do
         tree(map, treeSpec[1], treeSpec[2], treeSpec[3], if treeSpec[2] % 2 == 0 then "408e65" else "5ea85b")
     end
+    for _, treeSpec in {{-111, -12, 1.2}, {-123, -9, 1.05}, {-146, -17, 1.45}, {-157, -38, 1.25}, {-149, -61, 1.35}, {-125, -80, 1.1}, {-111, -70, 1.35}, {-188, -10, 1.2}, {-199, -54, 1.15}, {-176, -100, 1.25}, {-132, -101, .95}} do
+        tree(forest, treeSpec[1], treeSpec[2], treeSpec[3], "4f965e", forestY)
+    end
+    for _, treeSpec in {{-72, 131, 1.1}, {-71, 179, 1.2}, {70, 177, 1.1}, {73, 130, 1.25}, {-43, 202, 1.1}, {45, 205, 1.05}} do
+        tree(coast, treeSpec[1], treeSpec[2], treeSpec[3], "5c9d67", coastY)
+    end
+    for _, treeSpec in {{-58, -163, 1.15}, {58, -164, 1.3}, {-40, -177, .95}, {-76, -203, 1.15}, {76, -204, 1.2}} do
+        tree(ridge, treeSpec[1], treeSpec[2], treeSpec[3], "5a8e63", ridgeY)
+    end
+    for _, crystal in {{-166, -23, 11, "8ae9e1"}, {-173, -30, 7, "bd9aff"}, {-160, -33, 5, "b5f5ef"}} do
+        local x, z, height, color = crystal[1], crystal[2], crystal[3], crystal[4]
+        part(forest, "GroveCrystal", color, point(x, forestY + height / 2, z), Vector(2.2, height, 2.2), false, Enum.PartType.Wedge, Enum.Material.SmoothPlastic)
+    end
+    for _, peak in {{-65, -151, 18, 24}, {65, -153, 20, 27}, {0, -177, 16, 22}, {-76, -217, 18, 29}, {76, -217, 20, 31}, {0, -222, 17, 25}} do
+        part(ridge, "RidgePeak", "8493aa", point(peak[1], ridgeY + peak[4] / 2 - .2, peak[2]), Vector(peak[3], peak[4], peak[3] * .82), false, Enum.PartType.Ball, Enum.Material.Slate)
+    end
 
-    -- A small crystal grotto is tucked between the outer garden trees.
+    -- A small crystal grotto sits just off the forest loop.
     local secret = config.secretStar.position
-    local grotto = group(map, "HiddenGrotto")
-    plate(grotto, "GrottoFloor", "625f91", secret[1], .13, secret[2], 13, .26, 12).Material = Enum.Material.Slate
+    local grotto = group(forest, "HiddenGrotto")
+    plate(grotto, "GrottoFloor", "625f91", secret[1], forestY + .13, secret[2], 13, .26, 12).Material = Enum.Material.Slate
     for _, side in {-1, 1} do
-        part(grotto, "GrottoPillar", "8177a6", point(secret[1] + side * 5.3, 2.65, secret[2]),
+        part(grotto, "GrottoPillar", "8177a6", point(secret[1] + side * 5.3, forestY + 2.65, secret[2]),
             Vector(1.8, 5.1, 2.2), false, nil, Enum.Material.Slate)
-        part(grotto, "GrottoCrystal", "bd8aff", point(secret[1] + side * 3.4, 2.25, secret[2] - 3.4),
+        part(grotto, "GrottoCrystal", "bd8aff", point(secret[1] + side * 3.4, forestY + 2.25, secret[2] - 3.4),
             Vector(.9, 3.4, .9), false, Enum.PartType.Wedge, Enum.Material.SmoothPlastic)
     end
     for _, side in {-1, 1} do
-        part(grotto, "GrottoArch", "a49ac1", point(secret[1] + side * 3.45, 5.45, secret[2]),
+        part(grotto, "GrottoArch", "a49ac1", point(secret[1] + side * 3.45, forestY + 5.45, secret[2]),
             Vector(4.1, 1.1, 2.2), false, nil, Enum.Material.Slate)
-        part(grotto, "GrottoTrim", "d7a3ff", point(secret[1] + side * 3.45, 6.05, secret[2]),
+        part(grotto, "GrottoTrim", "d7a3ff", point(secret[1] + side * 3.45, forestY + 6.05, secret[2]),
             Vector(3.2, .2, 2.3), false, nil, Enum.Material.SmoothPlastic)
     end
-    part(grotto, "GrottoGlow", "a66cff", point(secret[1], .3, secret[2]),
+    part(grotto, "GrottoGlow", "a66cff", point(secret[1], forestY + .3, secret[2]),
         Vector(.2, 7, 6), false, Enum.PartType.Cylinder, Enum.Material.Neon).CFrame *= CFrame.Angles(0, 0, math.pi / 2)
     plate(map, "Pond", "66c6df", -16, .055, -43, 20, .11, 15)
     for i = 1, 6 do
@@ -244,7 +316,7 @@ function Island.build(config)
     part(castle, "InnerWallLeft", stone, point(-14.3, 8, -82), Vector(1.5, 16, 12), true, nil, Enum.Material.Brick)
     part(castle, "InnerWallRight", stone, point(14.3, 8, -82), Vector(1.5, 16, 12), true, nil, Enum.Material.Brick)
     for _, side in {-1, 1} do
-        tower(side * 19, -79, 23, 10)
+        tower(side * 19, -79, 30, 12)
         part(castle, "Wall", stone, point(side * 10, 8, -76), Vector(15, 16, 4), false)
         for i = 0, 3 do
             part(castle, "Battlement", stone, point(side * (4 + i * 4), 17, -76), Vector(2.4, 2.5, 4), false)
@@ -287,6 +359,17 @@ function Island.build(config)
     sign(map, "ביצים וחיות", 43, 6, "744484", 12, 7)
     sign(map, "ממלכת האותיות", 0, 62, "674a91", 14, 8)
     sign(map, "מצפור", 0, -83, dark, 9)
+    sign(forest, "יער הנסתר", -113, -31, dark, 10, 5.5, forestY)
+    sign(desert, "דרך המדבר", 190, -20, dark, 10, 5.5, desertY)
+    sign(coast, "חוף המגדלור", 65, 115, dark, 12, 5.5, coastY)
+    local beaconX, beaconZ = 0, 130
+    local beaconCap = part(coast, "BeaconCap", "7955b8", point(beaconX, coastY + 16.8, beaconZ), Vector(4, 2.2, 4), false, Enum.PartType.Ball)
+    ovalPart(coast, "CoastBeacon", "f4e4c5", beaconX, coastY + 8, beaconZ, 6.5, 6.5, 16, false, Enum.Material.Marble)
+    ovalPart(coast, "BeaconBand", "d47ea9", beaconX, coastY + 8, beaconZ, 6.7, 6.7, 1.2, false, Enum.Material.SmoothPlastic)
+    part(coast, "BeaconWindow", "91e8f0", point(beaconX, coastY + 11, beaconZ), Vector(4, 3.5, 4), false, Enum.PartType.Ball, Enum.Material.Neon)
+    local glow = Instance.new("PointLight")
+    glow.Color, glow.Range, glow.Brightness = Color3.fromHex("93e8f2"), 28, 1.2
+    glow.Parent = beaconCap
     for _, side in {-1, 1} do
         plate(map, "LookoutRail", wood, side * 7, 1.15, -92, .8, 2.3, 14)
     end
@@ -345,6 +428,16 @@ function Island.build(config)
         local x = 65 + i * 2.5
         part(oasis, "OasisPalm", "79543b", point(x, 2.3, -70 - (i % 2) * 2), Vector(.6, 4.6, .6), false)
         part(oasis, "PalmFrond", "53a65e", point(x, 4.7, -70 - (i % 2) * 2), Vector(4.2, .4, 1), false, Enum.PartType.Ball)
+    end
+    for _, dune in {{122, -45, 18, 5}, {137, -55, 20, 6}, {120, -67, 18, 5}, {141, -73, 14, 4}, {202, -82, 16, 4}, {181, -108, 19, 5}, {128, -109, 15, 4}} do
+        local x, z, width, height = dune[1], dune[2], dune[3], dune[4]
+        local mound = part(desert, "DuneRidge", "e5c67b", point(x, desertY + height / 2 - .1, z), Vector(width, height, width * .72), false, Enum.PartType.Ball, Enum.Material.Sand)
+        mound.Transparency = .08
+    end
+    for _, palm in {{121, -39}, {141, -45}, {132, -68}, {198, -40}, {185, -103}, {112, -83}} do
+        local x, z = palm[1], palm[2]
+        part(desert, "PalmTrunk", "79543b", point(x, desertY + 2.2, z), Vector(.65, 4.4, .65), false)
+        part(desert, "PalmFrond", "53a65e", point(x, desertY + 4.7, z), Vector(4.6, .45, 1), false, Enum.PartType.Ball)
     end
     for i = 1, 6 do
         local x, z = 56 + i * 6, -49 - (i % 3) * 9
