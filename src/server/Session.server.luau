@@ -6,6 +6,7 @@ local Progress = require(shared:WaitForChild("Progress"))
 local Simulator = require(shared:WaitForChild("Simulator"))
 local Config = require(shared:WaitForChild("SimulatorConfig"))
 local Island = require(script.Parent:WaitForChild("RunningIsland"))
+local camelSeatHeights = {1.6, 1.96, 2.14}
 
 Players.CharacterAutoLoads = false
 Players.RespawnTime = 2.5
@@ -52,6 +53,9 @@ end
 local function updatePlayer(player, session)
     local state = session.simulator
     local speed = Simulator.speed(state)
+    if player:GetAttribute("GuyMounted") == true and session.mountSeat then
+        speed += 8 + (state.camelLevel - 1) * 2
+    end
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     if humanoid then humanoid.WalkSpeed = speed end
@@ -63,6 +67,15 @@ local function updatePlayer(player, session)
     player:SetAttribute("GuyCamelLevel", state.camelLevel)
     player:SetAttribute("GuyWorldOneComplete", state.rewards[Config.rewardIds.worldOne] == true)
     if player:GetAttribute("GuyMounted") == nil then player:SetAttribute("GuyMounted", false) end
+end
+
+local function dismount(player, session, humanoid)
+    local seat = session.mountSeat
+    session.mountSeat = nil
+    if seat then seat:Destroy() end
+    if humanoid and humanoid.Parent then humanoid.Sit = false end
+    player:SetAttribute("GuyMounted", false)
+    updatePlayer(player, session)
 end
 
 local function setAdventure(player, session, active)
@@ -315,26 +328,25 @@ heroAbility.OnServerEvent:Connect(function(player)
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         if humanoid then
             if session.mountSeat and session.mountSeat.Parent then
-                session.mountSeat:Destroy()
-                session.mountSeat = nil
-                humanoid.Sit = false
-                player:SetAttribute("GuyMounted", false)
-                updatePlayer(player, session)
+                dismount(player, session, humanoid)
             else
                 local seat = Instance.new("Seat")
-                seat.Name, seat.Size = "CamelSeat", Vector3.new(2.2, .5, 2.2)
+                local seatHeight = camelSeatHeights[session.simulator.camelLevel] or camelSeatHeights[1]
+                seat.Name, seat.Size = "CamelSeat", Vector3.new(2.2, seatHeight, 2.2)
                 seat.CFrame, seat.Transparency = root.CFrame * CFrame.new(0, -1.3, 0), 1
-                seat.CanCollide, seat.CanTouch, seat.Massless = false, false, true
+                seat.CanCollide, seat.CanTouch, seat.Massless = true, false, true
                 seat.Parent = character
-                local weld = Instance.new("WeldConstraint")
-                weld.Part0, weld.Part1, weld.Parent = root, seat, seat
                 session.mountSeat = seat
                 seat:Sit(humanoid)
-                humanoid.WalkSpeed = Simulator.speed(session.simulator) + 8 + (session.simulator.camelLevel - 1) * 2
+                player:SetAttribute("GuyMounted", true)
+                updatePlayer(player, session)
+                seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+                    if session.mountSeat == seat and seat.Parent and seat.Occupant ~= humanoid then
+                        dismount(player, session, humanoid)
+                    end
+                end)
                 session.simulator.worldProgress.camelRode = true
                 session.version += 1
-                player:SetAttribute("GuySpeed", humanoid.WalkSpeed)
-                player:SetAttribute("GuyMounted", true)
                 task.defer(save, player, session)
             end
         end
@@ -357,9 +369,8 @@ selectHero.OnServerEvent:Connect(function(player)
     local nextHero = Simulator.nextHero(session.simulator, session.simulator.lastPet)
     if not nextHero or nextHero == session.simulator.lastPet then return end
     if session.mountSeat then
-        session.mountSeat:Destroy()
-        session.mountSeat = nil
-        player:SetAttribute("GuyMounted", false)
+        local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        dismount(player, session, humanoid)
     end
     session.simulator.lastPet = nextHero
     session.version += 1

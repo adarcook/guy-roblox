@@ -340,6 +340,11 @@ guardianVisibility()
 local attackUntil = 0
 local guardianHome = guardian.Position
 local lastWord, follower, followPose
+local followerGroundParams = RaycastParams.new()
+followerGroundParams.FilterType = Enum.RaycastFilterType.Exclude
+followerGroundParams.RespectCanCollide = true
+local followerGroundCharacter
+local camelGroundCharacter, camelGroundOffset
 local noteVersion = 0
 local speechUntil = 0
 local function announce(text, duration)
@@ -854,21 +859,79 @@ RunService.RenderStepped:Connect(function(dt)
     end
     guardian.Position = guardianHome + Vector3.new(0, .35 * math.sin(now * 4), 0)
     guardianModel:PivotTo(CFrame.new(guardian.Position) * CFrame.Angles(0, math.pi + .08 * math.sin(now * 2), 0))
-    if not follower then return end
-    if challenge.Visible then follower.Parent = nil; followPose = nil; return end
     local character = player.Character
     local torso = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local mounted = player:GetAttribute("GuyMounted") == true
+        and player:GetAttribute("GuyRescuedPet") == "camel"
+        and humanoid ~= nil
+        and humanoid.SeatPart == character:FindFirstChild("CamelSeat")
+    if mounted and torso and humanoid then
+        if camelGroundCharacter ~= character then
+            camelGroundCharacter, camelGroundOffset = character, nil
+        end
+        if followerGroundCharacter ~= character then
+            followerGroundCharacter = character
+            followerGroundParams.FilterDescendantsInstances = {character}
+        end
+        local input = humanoid.MoveDirection
+        local direction = Vector3.new(input.X, 0, input.Z)
+        local velocity = torso.AssemblyLinearVelocity
+        if not challenge.Visible and direction.Magnitude > .05 then
+            direction = direction.Unit
+            torso.AssemblyLinearVelocity = Vector3.new(
+                direction.X * humanoid.WalkSpeed,
+                velocity.Y,
+                direction.Z * humanoid.WalkSpeed
+            )
+            local facing = Vector3.new(torso.CFrame.LookVector.X, 0, torso.CFrame.LookVector.Z)
+            if facing.Magnitude < .01 or facing.Unit:Dot(direction) < .999 then
+                torso.CFrame = CFrame.lookAt(torso.Position, torso.Position + direction)
+            end
+        else
+            torso.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+        end
+        local ground = workspace:Raycast(torso.Position + Vector3.new(0, 4, 0), Vector3.new(0, -32, 0), followerGroundParams)
+        if ground then
+            camelGroundOffset = camelGroundOffset or (torso.Position.Y - ground.Position.Y)
+            local groundY = ground.Position.Y + camelGroundOffset
+            if math.abs(torso.Position.Y - groundY) > .04 then
+                local rootPosition = Vector3.new(torso.Position.X, groundY, torso.Position.Z)
+                local facing = torso.CFrame.LookVector
+                local forward = Vector3.new(facing.X, 0, facing.Z)
+                if forward.Magnitude < .01 then forward = Vector3.new(0, 0, -1) end
+                torso.CFrame = CFrame.lookAt(rootPosition, rootPosition + forward.Unit)
+                local currentVelocity = torso.AssemblyLinearVelocity
+                torso.AssemblyLinearVelocity = Vector3.new(currentVelocity.X, 0, currentVelocity.Z)
+            end
+        end
+    else
+        camelGroundCharacter, camelGroundOffset = nil, nil
+    end
+    if not follower then return end
+    if challenge.Visible then follower.Parent = nil; followPose = nil; return end
     if not torso or torso.Position.Y < -5 then
         follower.Parent = nil
         followPose = nil
         return
     end
     if follower.Parent ~= world then follower.Parent = world end
-    local target = torso.CFrame * CFrame.new(3.1, -2.4 + .32 * math.sin(os.clock() * 6), 3)
-        * CFrame.Angles(0, math.pi, 0)
-    if now < attackUntil then
-        local attackPosition = guardian.Position + Vector3.new(0, -2, 3)
-        target = CFrame.lookAt(attackPosition, guardian.Position) * CFrame.Angles(0, math.pi, 0)
+    local target
+    if mounted then
+        local ground = workspace:Raycast(torso.Position + Vector3.new(0, 4, 0), Vector3.new(0, -32, 0), followerGroundParams)
+        local position = Vector3.new(torso.Position.X, if ground then ground.Position.Y else torso.Position.Y - 2.4, torso.Position.Z)
+        local up = if ground then ground.Normal else Vector3.yAxis
+        local facing = torso.CFrame.LookVector
+        local forward = facing - up * facing:Dot(up)
+        if forward.Magnitude < 1e-3 then forward = Vector3.new(0, 0, -1) end
+        target = CFrame.lookAt(position, position + forward.Unit, up) * CFrame.Angles(0, math.pi / 2, 0)
+    else
+        target = torso.CFrame * CFrame.new(3.1, -2.4 + .32 * math.sin(os.clock() * 6), 3)
+            * CFrame.Angles(0, math.pi, 0)
+        if now < attackUntil then
+            local attackPosition = guardian.Position + Vector3.new(0, -2, 3)
+            target = CFrame.lookAt(attackPosition, guardian.Position) * CFrame.Angles(0, math.pi, 0)
+        end
     end
     followPose = if followPose then followPose:Lerp(target, 1 - math.exp(-dt * 9)) else target
     follower:PivotTo(followPose)
