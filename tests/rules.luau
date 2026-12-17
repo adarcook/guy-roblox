@@ -18,7 +18,15 @@ assert(place.Workspace.FallenPartsDestroyHeight == -50)
 print("Compiled",scripts,"packaged scripts")
 
 local voiceCatalog = require("@lune/serde").decode("json",fs.readFile("voice.json"))
+local narrationChapters = require("../src/client/NarrationChapters")
 local lines = voiceCatalog.clips
+for chapter, events in voiceCatalog.chapters do
+    local configured = narrationChapters[chapter]
+    assert(configured, "Missing narration chapter mapping " .. chapter)
+    for event, key in events do
+        assert(configured[event] == key, string.format("Narration mapping mismatch: %s.%s", chapter, event))
+    end
+end
 local expected = {home=true, locked=true, collection=true, welcome=true, retry=true, reward=true}
 for _, chapter in voiceCatalog.chapters do
     for _, key in chapter do expected[key] = true end
@@ -144,6 +152,27 @@ assert(hiddenGrotto, "Existing secret grotto should be discoverable from the for
 local secretStar = Config.secretStar.position
 local firstCoin = island.Coins:FindFirstChild("1")
 local islandOrigin = roblox.Vector3.new(firstCoin.Position.X - Config.coins[1][1], 0, firstCoin.Position.Z - Config.coins[1][2])
+local function onShelf(position, shelf)
+    local x = (position.X - shelf.Position.X) / (shelf.Size.Y / 2)
+    local z = (position.Z - shelf.Position.Z) / (shelf.Size.Z / 2)
+    return x * x + z * z < 1
+end
+assert(onShelf(island.Words.lion.Position, forestShelf), "Aleph must be in Forest Reach")
+assert(onShelf(island.Words.camel.Position, desertShelf), "Gimel must be in Desert Reach")
+local balloonMarker = island.Words.balloon
+local firstSkyIsland
+for _, item in island.Scenery.SkyIslands:GetChildren() do
+    if item.Name == "FloatingIsland" and math.abs(item.Position.X - balloonMarker.Position.X) < .01 then
+        firstSkyIsland = item
+        break
+    end
+end
+assert(firstSkyIsland and balloonMarker.Position.Y > 8, "Bet must begin on the first elevated sky island")
+local castleGate = island.Scenery.Castle:FindFirstChild("Gate")
+assert(castleGate and onShelf(castleGate.Position, ridgeShelf), "The final gate must stand on Castle Ridge")
+assert(onShelf(island.Scenery.TreasureChests.forest_chest.Position, forestShelf))
+assert(onShelf(island.Scenery.TreasureChests.desert_chest.Position, desertShelf))
+assert(onShelf(island.Scenery.DesertTreasure.Position, desertShelf))
 local secretX, secretZ = secretStar[1] - (forestShelf.Position.X - islandOrigin.X), secretStar[2] - (forestShelf.Position.Z - islandOrigin.Z)
 local secretShelfRatio = (secretX / (forestShelf.Size.Y / 2)) ^ 2 + (secretZ / (forestShelf.Size.Z / 2)) ^ 2
 assert(secretShelfRatio < .7, "Secret star must sit well inside the forest shelf")

@@ -19,7 +19,7 @@ local function run()
     local function visit(position) avatar:PivotTo(CFrame.new(position + Vector3.new(0, 3, 0))); task.wait(.5) end
     local function phase(name)
         player:SetAttribute("GuySmokePhase", name)
-        waitFor(name, function() return current == name end)
+        waitFor(name, function() return current == name end, if name == "gimel" then 45 else 12)
         assert(detail == "ok", tostring(detail))
         print("GUY_STUDIO_PASS", name)
     end
@@ -31,13 +31,41 @@ local function run()
     waitFor("lion learned", function() return player:GetAttribute("GuySolved_lion") end)
     phase("lion")
     local config = require(shared.SimulatorConfig)
-    visit(map.Words.balloon.Position + Vector3.new(-config.guardian.offset, 0, 0))
+    visit(map.Words.lion.Position + Vector3.new(config.guardian.offset, 2.7, 0))
     phase("battle")
     waitFor("guardian victory", function() return player:GetAttribute("GuyGuardianWon") end, 15)
     phase("victory")
+    local origin = Vector3.new(
+        map.Words.balloon.Position.X - config.words.balloon[1],
+        map.Words.balloon.Position.Y - config.words.balloon[2],
+        map.Words.balloon.Position.Z - config.words.balloon[3]
+    )
     visit(map.Words.balloon.Position)
     phase("bet")
     waitFor("Bet learned", function() return player:GetAttribute("GuySolved_balloon") end)
+
+    phase("balloonFlight")
+    local skyPosition = origin + Vector3.new(table.unpack(config.skyTreasure.position))
+    visit(skyPosition)
+    waitFor("sky treasure", function() return player:GetAttribute("GuyStarReward_" .. config.rewardIds.skyTreasure) end)
+    phase("skyTreasure")
+
+    visit(map.Words.camel.Position)
+    phase("gimel")
+    waitFor("Gimel learned", function() return player:GetAttribute("GuySolved_camel") end)
+    phase("camelRide")
+    waitFor("camel mounted", function() return player:GetAttribute("GuyMounted") end)
+
+    local desertPosition = origin + Vector3.new(table.unpack(config.desertTreasure.position))
+    visit(desertPosition)
+    waitFor("desert treasure", function() return player:GetAttribute("GuyStarReward_" .. config.rewardIds.desertTreasure) end)
+    phase("desertTreasure")
+
+    local gate = map.Scenery.Castle.Gate
+    visit(gate.Position + Vector3.new(0, 0, -6))
+    phase("castle")
+    waitFor("world completion", function() return player:GetAttribute("GuyWorldOneComplete") end, 15)
+    phase("complete")
 end
 local ok, err = pcall(run)
 if not ok then warn("GUY_STUDIO_FAIL", err) end

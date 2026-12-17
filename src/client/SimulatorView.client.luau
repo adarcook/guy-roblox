@@ -182,7 +182,7 @@ for index, level in Levels do
         local banner = Instance.new("BillboardGui")
         banner.Size = UDim2.fromOffset(88, 88)
         banner.StudsOffsetWorldSpace = Vector3.new(0, 5.5, 0)
-        banner.MaxDistance, banner.AlwaysOnTop = 70, true
+        banner.MaxDistance, banner.AlwaysOnTop = 180, true
         banner.Parent = marker
         local letter = Instance.new("TextLabel")
         letter.Size, letter.BackgroundColor3 = UDim2.fromScale(1, 1), Color3.fromHex("674782")
@@ -303,7 +303,7 @@ guardian.Name, guardian.Shape = "Guardian", Enum.PartType.Ball
 guardian.Size = Vector3.new(5, 5, 5)
 guardian.Color = Color3.fromHex("7862bc")
 guardian.Anchored, guardian.CanCollide, guardian.CanTouch, guardian.CanQuery = true, false, false, false
-guardian.Position = landmarks:WaitForChild("balloon").Position + Vector3.new(-Config.guardian.offset, 2.7, 0)
+guardian.Position = landmarks:WaitForChild("lion").Position + Vector3.new(Config.guardian.offset, 2.7, 0)
 guardian.Parent = world
 guardian.Transparency = 1
 local guardianModel = ReplicatedStorage:WaitForChild("Guardian"):Clone()
@@ -529,6 +529,15 @@ arrow.Size, arrow.BackgroundTransparency = UDim2.fromScale(1, 1), 1
 arrow.Text, arrow.TextColor3, arrow.TextScaled = "⬇", Color3.fromHex("ffe34a"), true
 arrow.TextStrokeTransparency = 0
 arrow.Parent = guide
+local edgeGuide = Instance.new("TextLabel")
+edgeGuide.Name, edgeGuide.AnchorPoint = "GuideDirection", Vector2.new(.5, .5)
+edgeGuide.Size, edgeGuide.BackgroundColor3 = UDim2.fromOffset(58, 58), Color3.fromHex("674782")
+edgeGuide.Text, edgeGuide.TextColor3 = ">", Color3.fromHex("ffe34a")
+edgeGuide.Font, edgeGuide.TextScaled, edgeGuide.TextStrokeTransparency = Enum.Font.GothamBlack, true, 0
+edgeGuide.Visible, edgeGuide.ZIndex, edgeGuide.Parent = false, 10, root
+Instance.new("UICorner", edgeGuide).CornerRadius = UDim.new(1, 0)
+local edgeGuideStroke = Instance.new("UIStroke", edgeGuide)
+edgeGuideStroke.Color, edgeGuideStroke.Thickness = Color3.fromHex("fff2a8"), 2
 local function updateGuide()
     if player:GetAttribute("GuySolved_lion") and not player:GetAttribute("GuyGuardianWon") then
         guide.Enabled, guide.Adornee = true, guardian
@@ -661,8 +670,12 @@ local abilityNarrated = {}
 cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
     if not root.Enabled then return end
     if kind == "guardianLocked" then
-        announce("🦁  ←  א", 4)
+        announce("נמצא את האריה ביער ואז ננצח את השומר! 🦁", 4)
         Audio.play("lion_intro")
+        guide.Enabled = true
+        guide.Adornee = landmarks:FindFirstChild("lion")
+    elseif kind == "betLocked" then
+        announce("נמצא את האריה ביער ואז ננצח את השומר! 🦁", 4)
         guide.Enabled = true
         guide.Adornee = landmarks:FindFirstChild("lion")
     elseif kind == "guardianGuide" then
@@ -670,7 +683,7 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
     elseif kind == "heroLocked" then
         announce("נלמד קודם את האות ב׳! 🎈", 3)
     elseif kind == "castleLocked" then
-        local hint = if detail == "guardian" then "ננצח עם האריה ונמשיך! 🦁" elseif detail == "balloon" then "נשתמש בבלון ונמצא את אוצר השמיים! 🎈" elseif detail == "camel" then "נרכב במדבר ונמצא את האוצר! 🐪" else "נלמד את שלוש האותיות ונחזור! ⭐"
+        local hint = if detail == "guardian" then "נחזור ליער וננצח עם האריה! 🦁" elseif detail == "balloon" then "נטפס לאיי השמיים עם הבלון! 🎈" elseif detail == "camel" then "נרכב במדבר ונמצא את האוצר! 🐪" else "נלמד את שלוש האותיות ונחזור! ⭐"
         announce(hint, 4)
     elseif kind == "castleComplete" then
         challenge.Visible = false
@@ -834,6 +847,32 @@ end)
 
 RunService.RenderStepped:Connect(function(dt)
     local now = os.clock()
+    local target = guide.Adornee
+    local camera = workspace.CurrentCamera
+    if guide.Enabled and target and target:IsA("BasePart") and camera then
+        local projected, onScreen = camera:WorldToViewportPoint(target.Position + guide.StudsOffsetWorldSpace)
+        local size = root.AbsoluteSize
+        local center = size / 2
+        local point = Vector2.new(projected.X, projected.Y) - root.AbsolutePosition
+        local inside = onScreen and point.X >= 0 and point.X <= size.X and point.Y >= 0 and point.Y <= size.Y
+        if inside then
+            edgeGuide.Visible = false
+        else
+            local direction = if projected.Z > 0 then point - center
+                else Vector2.new(projected.X - camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2 - projected.Y)
+            if direction.Magnitude < 1 then direction = Vector2.new(0, -1) end
+            direction = direction.Unit
+            local margin = edgeGuide.Size.X.Offset + 8
+            local distanceX = (center.X - margin) / math.max(math.abs(direction.X), .001)
+            local distanceY = (center.Y - margin) / math.max(math.abs(direction.Y), .001)
+            local distance = math.min(distanceX, distanceY)
+            edgeGuide.Position = UDim2.fromOffset(center.X + direction.X * distance, center.Y + direction.Y * distance)
+            edgeGuide.Rotation = math.deg(math.atan2(direction.Y, direction.X))
+            edgeGuide.Visible = true
+        end
+    else
+        edgeGuide.Visible = false
+    end
     for _, coin in coinVisuals do
         local visual = coin.visual
         if player:GetAttribute(coin.attribute) ~= true then

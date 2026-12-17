@@ -5,10 +5,34 @@ local shared = game:GetService("ReplicatedStorage")
 local world = workspace:WaitForChild("RunningIsland")
 local reply = shared:WaitForChild("GuySmokeReply")
 local gui = p:WaitForChild("PlayerGui"):WaitForChild("RunningIslandHUD")
-local function waitFor(label, finder)
-    local limit = os.clock() + 8
+local soundService = game:GetService("SoundService")
+local voices = require(script.Parent:WaitForChild("Voices"))
+local narrationChapters = require(script.Parent:WaitForChild("NarrationChapters"))
+local function waitFor(label, finder, timeout)
+    local limit = os.clock() + (timeout or 8)
     repeat local value = finder(); if value then return value end; task.wait(.05) until os.clock() > limit
     error("Client timed out: " .. label)
+end
+local function waitForNarration(key)
+    local soundId = voices[key]
+    assert(soundId, "Missing narration asset: " .. key)
+    soundId = "rbxassetid://" .. soundId
+    local sound = waitFor(key .. " narration start", function()
+        for _, candidate in soundService:GetChildren() do
+            if candidate:IsA("Sound") and candidate.SoundId == soundId and candidate.IsLoaded and candidate.IsPlaying then
+                return candidate
+            end
+        end
+    end, 45)
+    local before = sound.TimePosition
+    task.wait(.3)
+    local after = sound.TimePosition
+    assert(after > before, string.format("Narration TimePosition did not advance for %s: %s -> %s", key, before, after))
+    print("GUY_NARRATION_ADVANCED", key, soundId, before, after, sound.TimeLength)
+    local deadline = os.clock() + 45
+    while sound.IsPlaying and os.clock() < deadline do task.wait(.05) end
+    assert(not sound.IsPlaying, "Narration did not finish: " .. key)
+    print("GUY_NARRATION_FINISHED", key)
 end
 local function answer(id)
     waitFor(id .. " challenge", function() return gui.Recognition.Visible end)
@@ -30,6 +54,34 @@ local function verify(phase)
         assert(p:GetAttribute("GuyGuardianWon"))
     elseif phase == "bet" then
         answer("balloon")
+    elseif phase == "balloonFlight" then
+        local root = p.Character.HumanoidRootPart
+        local startY = root.Position.Y
+        shared.HeroAbility:FireServer()
+        waitFor("balloon lift", function() return p.Character.HumanoidRootPart.Position.Y > startY + 2 end)
+    elseif phase == "skyTreasure" then
+        assert(p:GetAttribute("GuyStarReward_sky_island_treasure"))
+    elseif phase == "gimel" then
+        for _, event in {"introduction", "objective", "letter"} do
+            waitForNarration(narrationChapters.treasure_desert[event])
+        end
+        waitForNarration("camel_question")
+        answer("camel")
+    elseif phase == "camelRide" then
+        task.wait(2.6)
+        shared.HeroAbility:FireServer()
+        waitFor("camel ride", function() return p:GetAttribute("GuyMounted") end)
+    elseif phase == "desertTreasure" then
+        assert(p:GetAttribute("GuyStarReward_desert_oasis_treasure"))
+    elseif phase == "castle" then
+        local letters = {"lion", "balloon", "camel"}
+        for index, id in ipairs(letters) do
+            waitFor("castle question " .. id, function() return gui.Recognition.Visible end)
+            shared.RecognitionAnswer:FireServer(id, id)
+            if index < #letters then task.wait(1.1) end
+        end
+    elseif phase == "complete" then
+        assert(p:GetAttribute("GuyWorldOneComplete"))
     end
 end
 local function handle()

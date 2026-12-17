@@ -205,18 +205,19 @@ task.spawn(function()
                     break
                 end
             end
-            local castlePosition = islandOrigin + Vector3.new(0, 0, -70)
+            local castlePosition = Vector3.new(castleGate.Position.X, position.Y, castleGate.Position.Z)
             local atCastle = (position - castlePosition).Magnitude <= 9
-            local bet = island.Words.balloon
-            -- Aleph lies west of Bet; put the encounter on the route between them.
-            local arena = bet.Position + Vector3.new(-Config.guardian.offset, 0, 0)
+            local aleph = island.Words.lion
+            local arena = aleph.Position + Vector3.new(Config.guardian.offset, 2.7, 0)
             local nearby = (Vector3.new(position.X, arena.Y, position.Z) - arena).Magnitude <= Config.guardian.radius
                 and math.abs(position.Y - arena.Y) < 8
             local event, hits = Simulator.guardianStep(session.simulator, session.battle, nearby, os.clock())
             if event == "locked" or (visited == "balloon" and not session.battle.won and not nearby) then
                 if os.clock() >= (session.guardianHintAt or 0) then
                     session.guardianHintAt = os.clock() + 5
-                    cue:FireClient(player, if Simulator.hasLion(session.simulator) then "guardianGuide" else "guardianLocked")
+                    local hint = if Simulator.hasLion(session.simulator) then "guardianGuide"
+                        elseif event == "locked" then "guardianLocked" else "betLocked"
+                    cue:FireClient(player, hint)
                 end
             elseif event then
                 cue:FireClient(player, "guardianBattle", event, hits)

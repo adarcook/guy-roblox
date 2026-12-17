@@ -289,7 +289,7 @@ function Island.build(config)
         part(map, "LilyPad", "69af70", point(x, .17, z), Vector(1.4, .18, 1.4), false, Enum.PartType.Ball)
     end
 
-    -- The castle is a distant landmark, outside the pickup and challenge routes.
+    -- The existing castle crowns Castle Ridge as the final destination.
     local castle = group(map, "Castle")
     local stone, roof, gold = "b9a6c5", "7955b8", "ffd36e"
     local function tower(x, z, height, diameter)
@@ -327,6 +327,9 @@ function Island.build(config)
     part(castle, "Gate", roof, point(0, 4.5, -73), Vector(7, 9, .5), false)
     part(castle, "GateArch", gold, point(0, 9.5, -73.4), Vector(9, 4, .7), false, Enum.PartType.Ball)
     part(castle, "GateGem", "a4efff", point(0, 10, -72.9), Vector(2, 2, .6), false, Enum.PartType.Ball, Enum.Material.Neon)
+    for _, item in castle:GetChildren() do
+        if item:IsA("BasePart") then item.Position += Vector(0, 0, -98) end
+    end
 
     -- A decorative fountain gives the garden a moving focal point.
     local fountain = group(map, "Fountain")
@@ -358,9 +361,10 @@ function Island.build(config)
     sign(map, "גן הקסמים", -12, 10, dark, 8, 6)
     sign(map, "ביצים וחיות", 43, 6, "744484", 12, 7)
     sign(map, "ממלכת האותיות", 0, 62, "674a91", 14, 8)
-    sign(map, "מצפור", 0, -83, dark, 9)
-    sign(forest, "יער הנסתר", -113, -31, dark, 10, 5.5, forestY)
-    sign(desert, "דרך המדבר", 190, -20, dark, 10, 5.5, desertY)
+    sign(map, "איי השמיים", 7, -36, dark, 11)
+    sign(forest, "האריה והאות א׳", -113, -31, dark, 12, 5.5, forestY)
+    sign(desert, "הגמל והאות ג׳", 190, -20, dark, 12, 5.5, desertY)
+    sign(ridge, "רכס הטירה", 45, -142, dark, 10, 5.5, ridgeY)
     sign(coast, "חוף המגדלור", 65, 115, dark, 12, 5.5, coastY)
     local beaconX, beaconZ = 0, 130
     local beaconCap = part(coast, "BeaconCap", "7955b8", point(beaconX, coastY + 16.8, beaconZ), Vector(4, 2.2, 4), false, Enum.PartType.Ball)
@@ -389,10 +393,10 @@ function Island.build(config)
         coin.CFrame *= CFrame.Angles(0, math.rad(34 + i * 27), 0)
     end
     for id, pos in config.words do
-        local x, z = pos[1], pos[2]
-        plate(words, id, "e9d1ff", x, .24, z, 6.5, .48, 6.5).CanCollide = false
+        local x, y, z = pos[1], pos[2], pos[3]
+        plate(words, id, "e9d1ff", x, y, z, 6.5, .48, 6.5).CanCollide = false
         for _, side in {-1, 1} do
-            plate(map, "DiscoveryStone", "a986d1", x + side * 3.7, .6, z + 1.4, .84, 1.2, .84)
+            plate(map, "DiscoveryStone", "a986d1", x + side * 3.7, y + .36, z + 1.4, .84, 1.2, .84)
         end
     end
 

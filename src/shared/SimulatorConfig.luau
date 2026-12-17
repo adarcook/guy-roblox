@@ -1,4 +1,4 @@
--- Positions are X/Z offsets from the center of the running island.
+-- Positions are X/Y/Z offsets from the center of the running island.
 return {
     heroes = {"lion", "balloon", "camel"},
     coins = {
@@ -7,7 +7,11 @@ return {
         {41, -63}, {54, -54}, {59, -42}, {54, -30}, {46, -19}, {40, -7},
         {24, -32}, {17, -20}, {16, -10},
     },
-    words = {lion = {-52, -44}, balloon = {23, -43}, camel = {60, -64}},
+    words = {
+        lion = {-145, 3.36, -9},
+        balloon = {14, 9.48, -45},
+        camel = {143, 2.76, -28},
+    },
     flags = {{-55, 8}, {-55, -25}},
     eggs = {
         {pet = "lion", cost = 10, boost = 3},
@@ -25,12 +29,12 @@ return {
         desert_oasis_treasure = {value = 15},
         world_one_completion = {value = 25},
     },
-    skyTreasure = {position = {31, 19, -56}, radius = 7},
+    skyTreasure = {position = {31, 24, -56}, radius = 7},
     chests = {
-        {id = "forest_chest", letter = "lion", position = {-63, 2, -33}, rewardId = "forest_chest_reward"},
-        {id = "desert_chest", letter = "balloon", position = {72, 2, -52}, rewardId = "desert_chest_reward"},
+        {id = "forest_chest", letter = "lion", position = {-166, 4.27, -82}, rewardId = "forest_chest_reward"},
+        {id = "desert_chest", letter = "balloon", position = {172, 3.67, -38}, rewardId = "desert_chest_reward"},
     },
-    desertTreasure = {position = {82, 4, -66}, radius = 8},
+    desertTreasure = {position = {155, 5, -99}, radius = 8},
     worldProgress = {balloonUsed = true, camelRode = true},
     -- First lion is earned by learning Aleph. Upgrade purchases start at level two.
     lionUpgrades = {{cost = 0}, {cost = 20}, {cost = 35}, {cost = 50}, {cost = 70}},
