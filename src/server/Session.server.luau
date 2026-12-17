@@ -4,9 +4,9 @@ local shared = game:GetService("ReplicatedStorage")
 local Game = require(shared:WaitForChild("Game"))
 local Progress = require(shared:WaitForChild("Progress"))
 local Simulator = require(shared:WaitForChild("Simulator"))
+local Recognition = require(shared:WaitForChild("Recognition"))
 local Config = require(shared:WaitForChild("SimulatorConfig"))
 local Island = require(script.Parent:WaitForChild("RunningIsland"))
-local camelSeatHeights = {1.6, 1.96, 2.14}
 
 Players.CharacterAutoLoads = false
 Players.RespawnTime = 2.5
@@ -54,7 +54,7 @@ local function updatePlayer(player, session)
     local state = session.simulator
     local speed = Simulator.speed(state)
     if player:GetAttribute("GuyMounted") == true and session.mountSeat then
-        speed += 8 + (state.camelLevel - 1) * 2
+        speed += Simulator.camelSpeedBonus(state.camelLevel)
     end
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -147,6 +147,30 @@ local function padContains(pad, position, x, z)
     return math.abs(delta.Y) < 6 and math.abs(delta.X) <= x and math.abs(delta.Z) <= z
 end
 
+local function syncChallenge(player, session)
+    cue:FireClient(player, "challengeSync", session.challenge, session.challengeToken)
+end
+
+local function clearChallenge(player, session)
+    if session.challenge == nil and session.chest == nil then return end
+    Recognition.clear(session)
+    session.chest = nil
+    syncChallenge(player, session)
+end
+
+local function challengeContains(session, id, root)
+    if session.finalActive then
+        local position = Vector3.new(castleGate.Position.X, root.Position.Y, castleGate.Position.Z)
+        return (root.Position - position).Magnitude <= 9
+    end
+    if session.chest then
+        local chest = chestFolder:FindFirstChild(session.chest)
+        return chest ~= nil and (chest.Position - root.Position).Magnitude <= 8
+    end
+    local pad = island.Words:FindFirstChild(id)
+    return pad ~= nil and padContains(pad, root.Position, 10, 10)
+end
+
 local function grantStarReward(player, session, id)
     if not Simulator.reward(session.simulator, id) then return false end
     session.version += 1
@@ -231,11 +255,13 @@ task.spawn(function()
                     session.heroGateHintAt = os.clock() + 4
                     cue:FireClient(player, "heroLocked", "camel")
                 end
-                session.challenge, session.visited = nil, "camel"
+                clearChallenge(player, session)
+                session.visited = "camel"
                 continue
             end
             if visited == "balloon" and not session.battle.won then
-                session.challenge, session.visited = nil, nil
+                clearChallenge(player, session)
+                session.visited = nil
                 continue
             end
             if nearbyChest and not session.simulator.rewards[nearbyChest.rewardId] then
@@ -246,19 +272,20 @@ task.spawn(function()
                     end
                 else
                     if session.challenge ~= nearbyChest.letter or session.chest ~= nearbyChest.id then
-                        session.challenge, session.chest, session.visited = nearbyChest.letter, nearbyChest.id, nil
-                        cue:FireClient(player, "chest", nearbyChest.id, nearbyChest.letter)
+                        session.chest, session.visited = nearbyChest.id, nil
+                        local token = Recognition.issue(session, nearbyChest.letter)
+                        cue:FireClient(player, "chest", nearbyChest.id, nearbyChest.letter, token)
                     end
                 end
                 continue
             end
             if visited and visited ~= session.visited and not Simulator.hasLearned(session.simulator, visited) then
-                session.challenge = visited
                 session.chest = nil
-                cue:FireClient(player, "word", visited)
+                local token = Recognition.issue(session, visited)
+                cue:FireClient(player, "word", visited, token)
             end
             if not visited and not nearbyChest and not atCastle then
-                session.challenge, session.chest = nil, nil
+                clearChallenge(player, session)
                 session.finalActive, session.finalIndex = false, nil
             end
             session.visited = visited
@@ -267,8 +294,8 @@ task.spawn(function()
                 if Simulator.canEnterCastle(session.simulator) then
                     if not session.finalActive then
                         session.finalActive, session.finalIndex = true, 1
-                        session.challenge = "lion"
-                        cue:FireClient(player, "finalQuestion", "lion")
+                        local token = Recognition.issue(session, "lion")
+                        cue:FireClient(player, "finalQuestion", "lion", token)
                     end
                 elseif os.clock() >= (session.castleHintAt or 0) then
                     session.castleHintAt = os.clock() + 5
@@ -322,7 +349,7 @@ heroAbility.OnServerEvent:Connect(function(player)
     if not Simulator.hasHero(session.simulator, hero) then return end
     session.abilityReadyAt = os.clock() + 2.5
     if hero == "balloon" then
-        root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 62 + (session.simulator.balloonLevel - 1) * 12, root.AssemblyLinearVelocity.Z)
+        root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, Simulator.balloonLift(session.simulator.balloonLevel), root.AssemblyLinearVelocity.Z)
         session.simulator.worldProgress.balloonUsed = true
     elseif hero == "camel" then
         local character = player.Character
@@ -332,7 +359,7 @@ heroAbility.OnServerEvent:Connect(function(player)
                 dismount(player, session, humanoid)
             else
                 local seat = Instance.new("Seat")
-                local seatHeight = camelSeatHeights[session.simulator.camelLevel] or camelSeatHeights[1]
+                local seatHeight = Simulator.camelSeatHeight(session.simulator.camelLevel)
                 seat.Name, seat.Size = "CamelSeat", Vector3.new(2.2, seatHeight, 2.2)
                 seat.CFrame, seat.Transparency = root.CFrame * CFrame.new(0, -1.3, 0), 1
                 seat.CanCollide, seat.CanTouch, seat.Massless = true, false, true
@@ -403,16 +430,27 @@ end)
 
 local answer = Instance.new("RemoteEvent")
 answer.Name = "RecognitionAnswer"
-answer.OnServerEvent:Connect(function(player, id, choice)
+answer.OnServerEvent:Connect(function(player, id, choice, token)
     local session = sessions[player]
-    if not activeAvatar(player, session) or id ~= session.challenge then return end
+    local root = activeAvatar(player, session)
+    if not root or not Recognition.matches(session, id, token) then
+        if session then syncChallenge(player, session) end
+        return
+    end
+    if not challengeContains(session, id, root) then
+        clearChallenge(player, session)
+        return
+    end
     local result, rewarded = Simulator.answer(session.simulator, id, choice, os.time())
-    if result == nil then return end
+    if result == nil then
+        syncChallenge(player, session)
+        return
+    end
     session.version += 1
     local discovered = false
     if result then
         discovered = Simulator.discover(session.simulator, id) ~= nil
-        session.challenge = nil
+        Recognition.clear(session)
         player:SetAttribute("GuySolved_" .. id, true)
         if session.chest then
             local chestId = session.chest
@@ -433,13 +471,15 @@ answer.OnServerEvent:Connect(function(player, id, choice)
             session.finalIndex += 1
             if session.finalIndex <= 3 then
                 local nextLetter = Config.heroes[session.finalIndex]
-                session.challenge = nextLetter
                 task.delay(.8, function()
-                    if player.Parent == Players and session.finalActive then cue:FireClient(player, "finalQuestion", nextLetter) end
+                    if player.Parent == Players and session.finalActive then
+                        local nextToken = Recognition.issue(session, nextLetter)
+                        cue:FireClient(player, "finalQuestion", nextLetter, nextToken)
+                    end
                 end)
             else
                 session.finalActive, session.finalIndex = false, nil
-                session.challenge = nil
+                Recognition.clear(session)
                 if Simulator.canCompleteWorldOne(session.simulator) then
                     castleGate.CanCollide, castleGate.Transparency = false, .7
                     cue:FireClient(player, "castleComplete")
@@ -450,9 +490,21 @@ answer.OnServerEvent:Connect(function(player, id, choice)
         updatePlayer(player, session)
         task.defer(save, player, session)
     end
-    cue:FireClient(player, "answer", result, discovered, rewarded)
+    cue:FireClient(player, "answer", result, discovered, rewarded, id, token)
 end)
 answer.Parent = shared
+
+local cancelAnswer = Instance.new("RemoteEvent")
+cancelAnswer.Name = "RecognitionCancel"
+cancelAnswer.OnServerEvent:Connect(function(player, id, token)
+    local session = sessions[player]
+    if session and Recognition.matches(session, id, token) then
+        Recognition.clear(session)
+        session.chest = nil
+        syncChallenge(player, session)
+    end
+end)
+cancelAnswer.Parent = shared
 
 local rpc = Instance.new("RemoteFunction")
 rpc.Name = "Adventure"

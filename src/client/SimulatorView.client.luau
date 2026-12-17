@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("SimulatorConfig"))
+local Simulator = require(ReplicatedStorage:WaitForChild("Simulator"))
 local Levels = require(ReplicatedStorage:WaitForChild("Levels"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Art = require(script.Parent:WaitForChild("Art"))
@@ -119,7 +120,7 @@ local function preview(view, hero, level)
     previews[view] = worldModel
     local model = Art.item(worldModel, hero, 1)
     Art.evolveHero(model, hero, level)
-    model:ScaleTo(if hero == "lion" and level == 2 then 1.14 else 1 + (level - 1) * .055)
+    model:ScaleTo(Art.heroScale(level))
     model:PivotTo(CFrame.new(0, -1.6, 0))
     local camera = Instance.new("Camera", view)
     view.CurrentCamera = camera
@@ -368,13 +369,13 @@ local function rewardCelebration()
         star.TextScaled, star.Font, star.Parent = true, Enum.Font.GothamBlack, root
         star.ZIndex = 10
         local target = UDim2.fromScale(math.random(12, 88) / 100, math.random(10, 82) / 100)
-        tweenService:Create(star, TweenInfo.new(.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        tweenService:Create(star, TweenInfo.new(1.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
             Position = target,
             Rotation = math.random(-150, 150),
             TextTransparency = 1,
             TextStrokeTransparency = 1,
         }):Play()
-        debris:AddItem(star, 1)
+        debris:AddItem(star, 1.4)
     end
 end
 local function speak(id)
@@ -459,7 +460,7 @@ local function updatePet()
         local heroKey = string.upper(string.sub(pet, 1, 1)) .. string.sub(pet, 2)
         local level = player:GetAttribute("Guy" .. heroKey .. "Level") or 1
         Art.evolveHero(follower, pet, level)
-        follower:ScaleTo((.52 + (level - 1) * .055) * (if pet == "lion" and level == 2 then 1.14 else 1))
+        follower:ScaleTo(Art.heroScale(level, .52))
         if pet == "lion" and level >= 3 then
             local shine = Instance.new("Highlight")
             shine.Name = "LionUpgradeGlow"
@@ -576,9 +577,30 @@ close.Name = "Close"
 close.Size, close.Position = UDim2.fromOffset(44, 44), UDim2.new(1, -44, 0, 0)
 close.Text, close.TextScaled = "×", true
 close.Parent = challenge
-close.Activated:Connect(function() challenge.Visible = false end)
 local choices = {}
 local challengeId
+local challengeToken
+local answerPending = false
+local choiceStrokes = {}
+local function resetAnswerButtons()
+    answerPending = false
+    for i, choice in choices do
+        choice.button.Active = true
+        choiceStrokes[i].Thickness, choiceStrokes[i].Transparency = 0, 1
+    end
+end
+local function hideChallenge()
+    challenge.Visible = false
+    challenge:SetAttribute("ChallengeToken", nil)
+    challengeId, challengeToken = nil, nil
+    resetAnswerButtons()
+end
+close.Activated:Connect(function()
+    if challengeId and challengeToken then
+        ReplicatedStorage:WaitForChild("RecognitionCancel"):FireServer(challengeId, challengeToken)
+    end
+    hideChallenge()
+end)
 local questionReplay = Instance.new("TextButton")
 questionReplay.Size, questionReplay.Position = UDim2.fromOffset(48, 48), UDim2.fromOffset(0, 0)
 questionReplay.Text, questionReplay.TextScaled = "🔊", true
@@ -595,6 +617,10 @@ for i = 1, 3 do
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 16)
     corner.Parent = button
+    local outline = Instance.new("UIStroke")
+    outline.Thickness, outline.Transparency = 0, 1
+    outline.Parent = button
+    choiceStrokes[i] = outline
     local view = Instance.new("ViewportFrame")
     view.Size, view.BackgroundTransparency = UDim2.fromScale(1, 1), 1
     view.Parent = button
@@ -605,9 +631,16 @@ for i = 1, 3 do
     model.Parent = view
     choices[i] = {button = button, view = view, model = model, camera = camera}
     button.Activated:Connect(function()
-        if challenge.Visible and choices[i].id and challengeId then
-            ReplicatedStorage:WaitForChild("RecognitionAnswer"):FireServer(challengeId, choices[i].id)
+        if not challenge.Visible or answerPending or not choices[i].id or not challengeId or not challengeToken then return end
+        answerPending = true
+        heading.Text = "בודקים את התשובה…"
+        for index, candidate in choices do
+            candidate.button.Active = false
+            choiceStrokes[index].Thickness = if index == i then 5 else 0
+            choiceStrokes[index].Transparency = if index == i then 0 else 1
+            choiceStrokes[index].Color = Color3.fromHex("f6d880")
         end
+        ReplicatedStorage:WaitForChild("RecognitionAnswer"):FireServer(challengeId, choices[i].id, challengeToken)
     end)
 end
 local function frameChoice(choice)
@@ -647,9 +680,13 @@ for _, choice in choices do
     choice.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() frameChoice(choice) end)
 end
 local celebration
-local function showChallenge(id)
+local function showChallenge(id, token)
+    if type(token) ~= "number" then return end
+    if challenge.Visible and challengeId == id and challengeToken == token then return end
     if celebration then celebration:Destroy(); celebration = nil end
-    challengeId = id
+    challengeId, challengeToken = id, token
+    challenge:SetAttribute("ChallengeToken", token)
+    resetAnswerButtons()
     replayKeys, replay.Visible = {id .. "_question"}, Audio.has(id .. "_question")
     replay.Text = "שמע שוב 🔊"
     local order = {"lion", "balloon", "camel"}
@@ -667,9 +704,19 @@ end
 
 local eggHintAt = 0
 local abilityNarrated = {}
-cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
+cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, answerToken)
     if not root.Enabled then return end
-    if kind == "guardianLocked" then
+    if kind == "challengeSync" then
+        if detail then
+            showChallenge(detail, earned)
+        else
+            local wasVisible, wasPending = challenge.Visible, answerPending
+            hideChallenge()
+            if wasVisible then
+                announce(if wasPending then "האתגר הסתיים — חזרו לאות כדי לנסות שוב" else "האתגר נסגר", 3)
+            end
+        end
+    elseif kind == "guardianLocked" then
         announce("נמצא את האריה ביער ואז ננצח את השומר! 🦁", 4)
         Audio.play("lion_intro")
         guide.Enabled = true
@@ -697,13 +744,13 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
         local spec
         for _, candidate in Config.chests do if candidate.id == detail then spec = candidate; break end end
         if spec then
-            showChallenge(spec.letter)
+            showChallenge(spec.letter, eligible)
             local chapter = chapterForHero(spec.letter)
             narrateStory(chapter, {"letter"}, {spec.letter .. "_intro"}, "chest-question-" .. spec.id, {spec.letter .. "_question"})
             announce("בוא נזהה את האות ונפתח את האוצר! 🧰", 3)
         end
     elseif kind == "finalQuestion" then
-        showChallenge(detail)
+        showChallenge(detail, earned)
         if not storyPlayed["castle-introduction"] then
             narrateStory("final_castle", {"introduction", "objective"}, {"welcome"}, "castle-introduction", {detail .. "_question"})
         else
@@ -751,7 +798,11 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
                 highlight.FillColor, highlight.OutlineColor = Color3.fromHex("ffe37a"), Color3.fromHex("fff8d0")
                 highlight.FillTransparency, highlight.OutlineTransparency = .28, 0
                 highlight.Parent = follower
-                game:GetService("Debris"):AddItem(highlight, 1.1)
+                game:GetService("TweenService"):Create(highlight, TweenInfo.new(2.2), {
+                    FillTransparency = 1,
+                    OutlineTransparency = 1,
+                }):Play()
+                game:GetService("Debris"):AddItem(highlight, 2.25)
             end
         elseif reason == "short" then
             announce("⭐ עוד כוכבים!", 3)
@@ -767,7 +818,7 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
             if body then
                 local velocity = body.AssemblyLinearVelocity
                 local level = player:GetAttribute("GuyBalloonLevel") or 1
-                body.AssemblyLinearVelocity = Vector3.new(velocity.X, math.max(velocity.Y, 62 + (level - 1) * 12), velocity.Z)
+                body.AssemblyLinearVelocity = Vector3.new(velocity.X, math.max(velocity.Y, Simulator.balloonLift(level)), velocity.Z)
             end
         end
         Audio.feedback(true)
@@ -810,21 +861,24 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
         end
     elseif kind == "word" then
         announce(byId[detail].letter, 6)
-        showChallenge(detail)
+        showChallenge(detail, earned)
         local chapter = if detail == "lion" then "forest" elseif detail == "balloon" then "sky_islands" else "treasure_desert"
         local events = if detail == "lion" then {"letter"} else {"introduction", "objective", "letter"}
         narrateStory(chapter, events, {detail .. "_intro"}, "chapter-" .. detail, {detail .. "_question"})
     elseif kind == "answer" then
+        if answerId ~= challengeId or answerToken ~= challengeToken then return end
+        local answeredId = challengeId
+        resetAnswerButtons()
         Audio.feedback(detail)
         if detail then
-            challenge.Visible = false
-            local chapter = if challengeId == "lion" then "forest" elseif challengeId == "balloon" then "sky_islands" else "treasure_desert"
-            narrateStory(chapter, {"hero_rescue"}, {challengeId .. "_success", "reward"}, "rescue-" .. challengeId)
+            hideChallenge()
+            local chapter = if answeredId == "lion" then "forest" elseif answeredId == "balloon" then "sky_islands" else "treasure_desert"
+            narrateStory(chapter, {"hero_rescue"}, {answeredId .. "_success", "reward"}, "rescue-" .. answeredId)
             announce(if eligible then "⭐ +" .. (Config.learningReward + (if earned then Config.wordReward else 0)) else "כל הכבוד! בוא נמשיך לחקור ⭐", 4)
-            local marker = landmarks:FindFirstChild(challengeId)
+            local marker = landmarks:FindFirstChild(answeredId)
             if marker then
                 if celebration then celebration:Destroy() end
-                local item = Art.item(world, challengeId, 1)
+                local item = Art.item(world, answeredId, 1)
                 celebration = item
                 local sparkle = Instance.new("Sparkles")
                 sparkle.SparkleColor = Color3.fromHex("ffe380")
@@ -835,7 +889,7 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible)
             end
         else
             Audio.play("retry")
-            heading.Text = byId[challengeId].letter .. "  ♡"
+            heading.Text = byId[answeredId].letter .. "  ♡"
         end
     elseif kind == "pet" then
         announce("חבר חדש!   " .. speak(detail), 4)

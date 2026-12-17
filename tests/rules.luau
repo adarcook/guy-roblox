@@ -1,9 +1,14 @@
 local Game = require("../src/shared/Game")
 local levels = require("../src/shared/Levels")
 local Progress = require("../src/shared/Progress")
+local Recognition = require("../src/shared/Recognition")
 local roblox = require("@lune/roblox")
 local luau = require("@lune/luau")
 local fs = require("@lune/fs")
+local Art = luau.load(fs.readFile("src/client/Art.luau"), {environment = {
+    Vector3=roblox.Vector3, CFrame=roblox.CFrame, Color3=roblox.Color3,
+    Enum=roblox.Enum, Instance=roblox.Instance,
+}})()
 local place = roblox.deserializePlace(fs.readFile("build/playtest.rbxl"))
 local scripts = 0
 for _,obj in place:GetDescendants() do
@@ -321,6 +326,39 @@ assert(correct and not paid and Simulator.discover(fresh, "lion") == nil)
 assert(Simulator.coins(fresh) == Config.learningReward + Config.wordReward)
 print("Passed recognition validation, retries, rewards and persistence")
 
+-- A cleared or replaced challenge invalidates every old button submission.
+local challenge = {}
+local firstToken = Recognition.issue(challenge, "lion")
+assert(Recognition.matches(challenge, "lion", firstToken))
+assert(not Recognition.matches(challenge, "balloon", firstToken))
+local closedToken = Recognition.clear(challenge)
+assert(challenge.challenge == nil and not Recognition.matches(challenge, "lion", firstToken))
+local nextToken = Recognition.issue(challenge, "lion")
+assert(nextToken > closedToken and not Recognition.matches(challenge, "lion", firstToken))
+assert(Recognition.matches(challenge, "lion", nextToken))
+print("Passed recognition challenge replacement and stale-answer rejection")
+
+-- The preview and follower use the same scale ratio at every evolution tier.
+for _, level in ipairs({1, 2, 3, 4, 5}) do
+    local previewScale = Art.heroScale(level)
+    local followerScale = Art.heroScale(level, .52)
+    assert(math.abs(followerScale / .52 - previewScale) < .00001)
+end
+assert(Art.heroScale(2) > Art.heroScale(1) and Art.heroScale(3) > Art.heroScale(2))
+print("Passed shared preview/follower evolution scale")
+for _, hero in ipairs({"lion", "balloon", "camel"}) do
+    local container = roblox.Instance.new("Folder")
+    local model = Art.item(container, hero, 1)
+    Art.evolveHero(model, hero, 2)
+    local details = 0
+    for _, part in model:GetDescendants() do
+        if string.find(part.Name, "Evolution", 1, true) then details += 1 end
+    end
+    assert(details >= 2, "Level two needs visible shared evolution details for " .. hero)
+    container:Destroy()
+end
+print("Passed shared level-two art for lion, balloon, and camel")
+
 local incomplete = Simulator.restore({words={lion=true}, learning={lion={attempts=10, completed=false, firstCorrect=false}}})
 local combined = Simulator.merge(learning, incomplete)
 assert(combined.learning.lion.completed and combined.learning.lion.attempts == 10)
@@ -454,3 +492,9 @@ end
 assert(Simulator.merge({}, allHeroLevels).camelLevel == #Config.heroUpgrades.camel)
 assert(Simulator.upgradeHero(allHeroLevels, "unknown") == nil)
 print("Passed balloon and camel upgrade affordability, deductions, maximums, and persistence")
+assert(Simulator.balloonLift(1) == 62 and Simulator.balloonLift(3) == 86)
+assert(Simulator.camelSpeedBonus(1) == 8 and Simulator.camelSpeedBonus(3) == 12)
+assert(Simulator.camelSeatHeight(1) == 1.6 and Simulator.camelSeatHeight(2) == 1.96 and Simulator.camelSeatHeight(3) == 2.14)
+assert(Simulator.balloonLift(restoredHeroLevels.balloonLevel) > Simulator.balloonLift(1))
+assert(Simulator.camelSpeedBonus(restoredHeroLevels.camelLevel) > Simulator.camelSpeedBonus(1))
+print("Passed balloon lift and camel ride improvements by level")

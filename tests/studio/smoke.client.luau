@@ -36,12 +36,32 @@ local function waitForNarration(key)
 end
 local function answer(id)
     waitFor(id .. " challenge", function() return gui.Recognition.Visible end)
-    shared.RecognitionAnswer:FireServer(id, id)
+    local token = gui.Recognition:GetAttribute("ChallengeToken")
+    assert(type(token) == "number", "Missing current challenge token for " .. id)
+    shared.RecognitionAnswer:FireServer(id, if id == "lion" then "balloon" else "lion", token)
+    waitFor(id .. " incorrect-answer retry", function()
+        return string.find(gui.Recognition.TextLabel.Text, "♡", 1, true) ~= nil
+    end)
+    shared.RecognitionAnswer:FireServer(id, id, token)
+    shared.RecognitionAnswer:FireServer(id, id, token)
     waitFor(id .. " answer", function() return p:GetAttribute("GuySolved_" .. id) end)
+end
+local function answerFinal(id)
+    local letter = ({lion="א", balloon="ב", camel="ג"})[id]
+    waitFor("castle " .. id .. " challenge", function()
+        return gui.Recognition.Visible and string.find(gui.Recognition.TextLabel.Text, letter, 1, true) ~= nil
+    end)
+    local token = gui.Recognition:GetAttribute("ChallengeToken")
+    assert(type(token) == "number", "Missing castle challenge token for " .. id)
+    shared.RecognitionAnswer:FireServer(id, id, token)
 end
 local function verify(phase)
     if phase == "betLocked" then
         assert(not p:GetAttribute("GuyGuardianWon") and not gui.Recognition.Visible)
+    elseif phase == "challengeOpened" then
+        assert(gui.Recognition.Visible, "Letter challenge did not open")
+    elseif phase == "challengeClosed" then
+        waitFor("challenge to close after leaving the pad", function() return not gui.Recognition.Visible end)
     elseif phase == "aleph" then
         answer("lion")
     elseif phase == "lion" then
@@ -76,8 +96,7 @@ local function verify(phase)
     elseif phase == "castle" then
         local letters = {"lion", "balloon", "camel"}
         for index, id in ipairs(letters) do
-            waitFor("castle question " .. id, function() return gui.Recognition.Visible end)
-            shared.RecognitionAnswer:FireServer(id, id)
+            answerFinal(id)
             if index < #letters then task.wait(1.1) end
         end
     elseif phase == "complete" then

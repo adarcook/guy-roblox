@@ -262,6 +262,18 @@ function Simulator.guardianInterval(state)
     return math.max(.65, Config.guardian.interval - (state.lionLevel - 1) * .22)
 end
 
+function Simulator.balloonLift(level)
+    return 62 + (level - 1) * 12
+end
+
+function Simulator.camelSpeedBonus(level)
+    return 8 + (level - 1) * 2
+end
+
+function Simulator.camelSeatHeight(level)
+    return ({1.6, 1.96, 2.14})[level] or 1.6
+end
+
 function Simulator.hatch(state)
     local egg = Config.eggs[state.eggs + 1]
     if not egg then return nil, "complete" end

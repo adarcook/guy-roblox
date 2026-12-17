@@ -4,6 +4,10 @@ local cream, ink, gold = "fff0c1","30223c","ffb434"
 local colors = {"ff546f","25d9d0","ae78ff","ffd645"}
 Art.colors = colors
 
+function Art.heroScale(level, baseScale)
+    return (baseScale or 1) * (1 + (level - 1) * .14)
+end
+
 function Art.model(parent,name)
     local m = Instance.new("Model")
     m.Name = name
@@ -226,6 +230,8 @@ function Art.evolveLion(model, level)
         for _, side in {-1, 1} do
             box(model, "d9a744", side * .82, 1.05, .93, .72, .5, .28).Name = "LionEvolution"
         end
+        box(model, "ffd447", 0, 1.15, 1.38, 1.05, .88, .22).Name = "LionEvolution"
+        ball(model, "b84b2e", 0, 1.18, 1.54, .34, .34, .16).Name = "LionEvolution"
     end
     if level >= 3 then
         for _, side in {-1, 1} do
@@ -259,6 +265,8 @@ function Art.evolveHero(model, hero, level)
         if level >= 2 then
             ring(model, 0, 2.9, -1.67, 1.72, "ffd36e")
             ball(model, "ffd36e", 0, 1.1, .08, .55, .48, .5, nil, Enum.PartType.Ball, true)
+            ball(model, "ffd447", 0, 1.86, 1.38, .66, .66, .2).Name = "BalloonEvolution"
+            ball(model, "fff1a2", 0, 1.86, 1.51, .3, .3, .1).Name = "BalloonEvolution"
         end
         if level >= 3 then
             ring(model, 0, 3.2, -1.82, 2.0, "b68cff")
@@ -270,6 +278,8 @@ function Art.evolveHero(model, hero, level)
             box(model, "d99c28", -.42, 3.15, -.08, 2.28, .27, 2.05)
             box(model, "8c55a4", -.42, 3.31, -.06, 1.7, .18, 1.52)
             for _, side in {-1, 1} do box(model, "ffd36e", side * 1.45, 1.63, -.48, .4, .72, .52) end
+            box(model, "ffd447", 1.77, 3.15, .49, .42, .68, .72).Name = "CamelEvolution"
+            ball(model, "fff1a2", 1.82, 3.16, .88, .28, .3, .16).Name = "CamelEvolution"
         end
         if level >= 3 then
             ball(model, "ffd36e", 1.98, 4.78, .12, .9, .32, .82, nil, Enum.PartType.Ball, true)
