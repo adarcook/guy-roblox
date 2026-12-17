@@ -241,18 +241,23 @@ for _, chest in Config.chests do
 end
 
 -- Castle entry requires all three learning and ability/region milestones.
+assert(table.concat(Config.worldOneLetters, ",") == "lion,balloon,camel")
+assert(Config.worldOneLetters ~= Config.heroes, "Adding future heroes must not extend the World 1 finale")
 local finale = Simulator.restore(nil)
 assert(not Simulator.canEnterCastle(finale) and not Simulator.canCompleteWorldOne(finale))
-for _, letter in Config.heroes do assert(Simulator.answer(finale, letter, letter, 1000)) end
+assert(not Simulator.hasCompletedWorldOne(finale), "Fresh players cannot enter the next world")
+for _, letter in Config.worldOneLetters do assert(Simulator.answer(finale, letter, letter, 1000)) end
 for _, rewardId in {Config.rewardIds.guardianVictory, Config.rewardIds.skyTreasure, Config.rewardIds.desertTreasure} do
     assert(Simulator.reward(finale, rewardId))
 end
 finale.worldProgress.balloonUsed, finale.worldProgress.camelRode = true, true
 assert(Simulator.canEnterCastle(finale) and Simulator.canCompleteWorldOne(finale))
+assert(not Simulator.hasCompletedWorldOne(finale), "Castle eligibility is not world completion")
 assert(Simulator.reward(finale, Config.rewardIds.worldOne))
+assert(Simulator.hasCompletedWorldOne(finale) and not Simulator.canCompleteWorldOne(finale))
 assert(not Simulator.reward(finale, Config.rewardIds.worldOne))
 local restoredFinale = Simulator.restore(Simulator.merge({}, finale))
-assert(Simulator.canEnterCastle(restoredFinale) and restoredFinale.rewards[Config.rewardIds.worldOne])
+assert(Simulator.canEnterCastle(restoredFinale) and Simulator.hasCompletedWorldOne(restoredFinale))
 print("Passed educational chest rewards and three-hero castle requirements")
 assert(Simulator.answer(sim, "lion", "lion"))
 assert(Simulator.answer(sim, "camel", "camel"))
