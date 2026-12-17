@@ -186,85 +186,328 @@
       "text": "הנה האוצרות שלך! נוגעים בחבר כדי לשמוע את השם שלו."
     },
     "forest_intro": {
-      "text": "בָּרוּךְ הַבָּא לַיַּעַר הַקָּסוּם! שְׁלוֹשָׁה חֲבֵרִים צְרִיכִים עֶזְרָה. עֲקֹב אַחֲרֵי הַכּוֹכָבִים."
+      "text": "בָּרוּךְ הַבָּא לַיַּעַר הַקָּסוּם! שְׁלוֹשָׁה חֲבֵרִים צְרִיכִים עֶזְרָה. עֲקֹב אַחֲרֵי הַכּוֹכָבִים.",
+      "phonemes": "baʁˈux habˈa lajaʔˈaʁ hakasˈum! ʃloʃˈa xaveʁˈim tsʁixˈim ʕezʁˈa. ʕakˈov ʔaxaʁˈej hakoxavˈim.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "forest_intro_approved.wav",
+        "wav_sha256": "836fb79afc5fb39a86c0e68a8bce4fbfc59b2a01d4b2537d58d0a955d01bbf6a",
+        "recipe_sha256": "a3e02a852ce589db08803a2d9918f5e261727f2698fb3edd0b364bf3d5084036",
+        "asset_id": "111011000720236"
+      }
     },
     "forest_objective": {
-      "text": "חַפֵּשׂ אֶת הָאַרְיֵה, וְנִלְמַד אֵיזוֹ אוֹת מַתְחִילָה אֶת שְׁמוֹ."
+      "text": "חַפֵּשׂ אֶת הָאַרְיֵה, וְנִלְמַד אֵיזוֹ אוֹת מַתְחִילָה אֶת שְׁמוֹ.",
+      "phonemes": "xapˈes ʔet haʔaʁjˈe, venilmˈad ʔeizˈo ʔot matxilˈa ʔet ʃemˈo.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "forest_objective_approved.wav",
+        "wav_sha256": "ac74b0efa212b6dc9ac4fb85f797aa519fdb5dd4610c54d2ec1f4baf89402b10",
+        "recipe_sha256": "f3357de412b534e796e671ca184cc8691cc26d72f8909190bb1c32e078b34f1e",
+        "asset_id": "100593533692881"
+      }
     },
     "forest_letter": {
-      "text": "זֹאת הָאוֹת אָלֶף. אָלֶף כְּמוֹ אַרְיֵה."
+      "text": "זֹאת הָאוֹת אָלֶף. אָלֶף כְּמוֹ אַרְיֵה.",
+      "phonemes": "zot haʔˈot ʔˈalef. ʔˈalef kmo ʔaʁjˈe.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "forest_letter_approved.wav",
+        "wav_sha256": "f692ebb7c01dac041b59fa8eb312e77897f6704dc11547c797ac6b68f9977b53",
+        "recipe_sha256": "b1a873a03e92206fb93574c3d8a386f78bdb16470d371c0618dc980438cfd86a",
+        "asset_id": "131280652326570"
+      }
     },
     "forest_rescue": {
-      "text": "כָּל הַכָּבוֹד! זִהִיתָ אָלֶף. הָאַרְיֵה מִצְטָרֵף לַמַּסָּע שֶׁלָּנוּ."
+      "text": "כָּל הַכָּבוֹד! זִהִיתָ אָלֶף. הָאַרְיֵה מִצְטָרֵף לַמַּסָּע שֶׁלָּנוּ.",
+      "phonemes": "kol hakavˈod! zihˈita ʔˈalef. haʔaʁjˈe mitstaʁˈef lamasˈaʕ ʃelanˈu.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "forest_rescue_approved.wav",
+        "wav_sha256": "99c6eb70dc5b28a2c80b2bdfee374d8c6bbab301934524c50a2a577dbee4cf7a",
+        "recipe_sha256": "9639ef8f3dee733632084f3051cf055d02d9339ff59cbc7a05f2445f8caef9b9",
+        "asset_id": "101337246082825"
+      }
     },
     "lion_ability_guide": {
-      "text": "הָאַרְיֵה עוֹזֵר לָנוּ לְנַצֵּחַ אֶת הַשּׁוֹמֵר וְלִפְתֹּחַ אֶת הַדֶּרֶךְ."
+      "text": "הָאַרְיֵה עוֹזֵר לָנוּ לְנַצֵּחַ אֶת הַשּׁוֹמֵר וְלִפְתֹּחַ אֶת הַדֶּרֶךְ.",
+      "phonemes": "haʔaʁjˈe ʕozˈeʁ lanˈu lenatsˈeax ʔet haʃomˈeʁ veliftˈoax ʔet hadˈeʁex.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "lion_ability_guide_approved.wav",
+        "wav_sha256": "386f2d9f090bab9505f62c285558690c3dbd20723c421c7bda9e650bbdae9095",
+        "recipe_sha256": "e2be5c4b73b1421b60dad61f1c9a2502615466df675a04ab5a79a574720827b0",
+        "asset_id": "74611627698915"
+      }
     },
     "upgrade_ready": {
-      "text": "אָסַפְתָּ מַסְפִּיק כּוֹכָבִים! אֶפְשָׁר לְחַזֵּק אֶת הָאַרְיֵה שֶׁלְּךָ."
+      "text": "אָסַפְתָּ מַסְפִּיק כּוֹכָבִים! אֶפְשָׁר לְחַזֵּק אֶת הָאַרְיֵה שֶׁלְּךָ.",
+      "phonemes": "ʔasˈafta maspˈik koxavˈim! ʔefʃˈaʁ lexazˈek ʔet haʔaʁjˈe ʃelˈxa.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "upgrade_ready_approved.wav",
+        "wav_sha256": "4b7b3586f741f6185ea14f2f72d7cb3e86acbbe41bce8eec0ec2b68cad94488e",
+        "recipe_sha256": "306d7d3494c5054c6a148ae087dea0111465abfec8d555cde01546262b016f1d",
+        "asset_id": "90030493280650"
+      }
     },
     "upgrade_applied": {
-      "text": "כָּל הַכָּבוֹד! הָאַרְיֵה שֶׁלְּךָ הִתְחַזֵּק."
+      "text": "כָּל הַכָּבוֹד! הָאַרְיֵה שֶׁלְּךָ הִתְחַזֵּק.",
+      "phonemes": "kol hakavˈod! haʔaʁjˈe ʃelˈxa hitxazˈek.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "upgrade_applied_approved.wav",
+        "wav_sha256": "bf0f26e99233d794efde78d951a6b3b35b8a8c61a6ef5272b12333ae506e20ea",
+        "recipe_sha256": "dad9ed8b0e3be8083d456af3c39a73f5a11c59f8ab116acb1207eeb1005bab43",
+        "asset_id": "133565864667919"
+      }
     },
     "guardian_win": {
-      "text": "הַשּׁוֹמֵר נִרְגַּע, וְהַדֶּרֶךְ הָלְאָה פְּתוּחָה!"
+      "text": "הַשּׁוֹמֵר נִרְגַּע, וְהַדֶּרֶךְ הָלְאָה פְּתוּחָה!",
+      "phonemes": "haʃomˈeʁ niʁɡˈa, vehadˈeʁex halaʔˈa ptuxˈa!",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "guardian_win_approved.wav",
+        "wav_sha256": "7b1054e95c363ac81e53c8ce82bd6767892c88400a1caabc3c6acf4c2cb7f22e",
+        "recipe_sha256": "dfb2c1c2359010d7f2e6d0207abcef739c7b90a94bf70c540fc0793ec83560a9",
+        "asset_id": "124654198605039"
+      }
     },
     "forest_transition": {
-      "text": "בּוֹא נַעֲקֹב אַחֲרֵי הַבַּלּוֹן אֶל הָאִיִּים שֶׁבַּשָּׁמַיִם."
+      "text": "בּוֹא נַעֲקֹב אַחֲרֵי הַבַּלּוֹן אֶל הָאִיִּים שֶׁבַּשָּׁמַיִם.",
+      "phonemes": "bo naʔakˈov ʔaxaʁˈej habalˈon ʔel haʔijˈim ʃebaʃamˈajim.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "forest_transition_approved.wav",
+        "wav_sha256": "8d0771295becb945122a081c20ca44cdf125e036455e5013e21a0af89ca6bba4",
+        "recipe_sha256": "65653c061343b55acc3f039d66d93f7ff4dc03d6a1bed83f26322977096cc4fd",
+        "asset_id": "86418944121442"
+      }
     },
     "sky_intro": {
-      "text": "בְּרוּכִים הַבָּאִים לְאִיֵּי הַשָּׁמַיִם! כָּאן נְגַלֶּה אֶת הָאוֹת בֵּית."
+      "text": "בְּרוּכִים הַבָּאִים לְאִיֵּי הַשָּׁמַיִם! כָּאן נְגַלֶּה אֶת הָאוֹת בֵּית.",
+      "phonemes": "bʁuxˈim habaʔˈim leʔijˈej haʃamˈajim! kan neɡalˈe ʔet haʔˈot bˈet.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "sky_intro_approved.wav",
+        "wav_sha256": "941d14255b8149838f7713c92f44d081e6d34c0403ae73fb46c01752ec4c023c",
+        "recipe_sha256": "0f66a0d556dcc09567df525207fcfc61163744fb1a17ffdc8904f1987ceabe68",
+        "asset_id": "133414400124946"
+      }
     },
     "sky_objective": {
-      "text": "מְצָא אֶת הַבַּלּוֹן, וְנִשְׁתַּמֵּשׁ בּוֹ כְּדֵי לְהַגִּיעַ לָאִיִּים הַצָּפִים."
+      "text": "מְצָא אֶת הַבַּלּוֹן, וְנִשְׁתַּמֵּשׁ בּוֹ כְּדֵי לְהַגִּיעַ לָאִיִּים הַצָּפִים.",
+      "phonemes": "metsˈa ʔet habalˈon, veniʃtameˈʃ bo kedej lehaɡiˈʕa laʔijˈim hatsafˈim.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "sky_objective_approved.wav",
+        "wav_sha256": "fc31fdb2867334604b5f3e0f4350c7ae3639f8728f3cd59d88ad005b585aad8a",
+        "recipe_sha256": "2dca2489a6e3b7454a1c4f74c39deb962418ed3671926a6d1f6687c7628175b7",
+        "asset_id": "140072041404331"
+      }
     },
     "sky_letter": {
-      "text": "זֹאת הָאוֹת בֵּית. בֵּית כְּמוֹ בַּלּוֹן."
+      "text": "זֹאת הָאוֹת בֵּית. בֵּית כְּמוֹ בַּלּוֹן.",
+      "phonemes": "zot haʔˈot bˈet. bˈet kmo balˈon.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "sky_letter_approved.wav",
+        "wav_sha256": "00465ce55d6bfa4cb1d0a6a88c1e6ebf1c7a598034df16827a761a6865dab56b",
+        "recipe_sha256": "f7955c86bc85e8e376f98a7826d01885b6a925c46c1dc4b44a1953705965aa71",
+        "asset_id": "137759209252082"
+      }
     },
     "balloon_rescue": {
-      "text": "הִצְלַחְנוּ! הַבַּלּוֹן מִצְטָרֵף לַחֲבֵרִים שֶׁלָּנוּ."
+      "text": "הִצְלַחְנוּ! הַבַּלּוֹן מִצְטָרֵף לַחֲבֵרִים שֶׁלָּנוּ.",
+      "phonemes": "hitsˈlaxnu! habalˈon mitstaʁˈef laxaveʁˈim ʃelanˈu.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "balloon_rescue_approved.wav",
+        "wav_sha256": "f3bc8249654cae22513f682f7de1ef1bb470e81d3d0c657927cfcd2fc0533760",
+        "recipe_sha256": "09710d0b8cba07efee3339cfa60c58e22731b06b402d10293097628760534519",
+        "asset_id": "96262515318281"
+      }
     },
     "balloon_ability_guide": {
-      "text": "נוֹגְעִים בְּכַפְתּוֹר הַבַּלּוֹן כְּדֵי לַעֲלוֹת, וְנוֹחֲתִים בְּעֶדִינוּת עַל הָאִיִּים."
+      "text": "נוֹגְעִים בְּכַפְתּוֹר הַבַּלּוֹן כְּדֵי לַעֲלוֹת, וְנוֹחֲתִים בְּעֶדִינוּת עַל הָאִיִּים.",
+      "phonemes": "noɡʕˈim bekafˈtor habalˈon kedˈej laʔalˈot, venoxatˈim beʔedinˈut ʔal haʔijˈim.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "balloon_ability_guide_approved.wav",
+        "wav_sha256": "75319ce05fde9234984aea1a380cb760470e89eae301e08182c104127c19308c",
+        "recipe_sha256": "ff0435df006967559d1c302e192e56e6d8d64b2fbaf6a26f686d7c391f922b51",
+        "asset_id": "89392340674686"
+      }
     },
     "sky_treasure_story": {
-      "text": "מָצָאנוּ אוֹצָר בַּשָּׁמַיִם! עַכְשָׁיו נַמְשִׁיךְ לַמִּדְבָּר."
+      "text": "מָצָאנוּ אוֹצָר בַּשָּׁמַיִם! עַכְשָׁיו נַמְשִׁיךְ לַמִּדְבָּר.",
+      "phonemes": "matsˈanu ʔotsˈar baʃamˈajim! ʔaxʃˈav namʃˈix lamidbˈar.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "sky_treasure_story_approved.wav",
+        "wav_sha256": "873ae4b53b7f76319ef1f563dcd70e4c44cff16050ab8b5b54b53b7c61d477bd",
+        "recipe_sha256": "21d06267029cd405304d91db1c28f49484f8c04503fdcabb8ef937676a30bd15",
+        "asset_id": "98922924387890"
+      }
     },
     "sky_transition": {
-      "text": "הַגֶּמֶל הַחֲבֵר הַשְּׁלִישִׁי מְחַכֶּה לָנוּ בְּמִדְבָּר הָאוֹצָרוֹת."
+      "text": "הַגֶּמֶל הַחֲבֵר הַשְּׁלִישִׁי מְחַכֶּה לָנוּ בְּמִדְבָּר הָאוֹצָרוֹת.",
+      "phonemes": "haɡamˈal haxavˈeʁ haʃliʃˈi mexakˈe lanˈu bamidbˈar haʔotsarˈot.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "sky_transition_approved.wav",
+        "wav_sha256": "ba1cfb6967e2f30194d41ffc79d994fb1b85d88da0de1912a7da737d525468cf",
+        "recipe_sha256": "504902effbf20f51eb7225e741682f24bf6dfb5f7f548c2ea18f526a4aacdfd0",
+        "asset_id": "90652731535246"
+      }
     },
     "desert_intro": {
-      "text": "בְּרוּכִים הַבָּאִים לְמִדְבָּר הָאוֹצָרוֹת! כָּאן מְחַכֶּה הַחָבֵר הַשְּׁלִישִׁי."
+      "text": "בְּרוּכִים הַבָּאִים לְמִדְבָּר הָאוֹצָרוֹת! כָּאן מְחַכֶּה הַחָבֵר הַשְּׁלִישִׁי.",
+      "phonemes": "bʁuxˈim habaʔˈim lamidbˈaʁ haʔotsarˈot! kan mexakˈe haxavˈeʁ haʃliʃˈi.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "desert_intro_approved.wav",
+        "wav_sha256": "b28cce462a5c463bcc0384dbc25b974937d28af50a40cac57e521f7576b1961a",
+        "recipe_sha256": "afbd06a0a18e4160b73ccfa98899d67b0b029975aa7cfac5f5604fca8b578dbe",
+        "asset_id": "77131626788737"
+      }
     },
     "desert_objective": {
-      "text": "חַפֵּשׂ אֶת הַגָּמָל וְנִלְמַד אֶת הָאוֹת גִּימֶל."
+      "text": "חַפֵּשׂ אֶת הַגָּמָל וְנִלְמַד אֶת הָאוֹת גִּימֶל.",
+      "phonemes": "xapˈes ʔet haɡamˈal venilmˈad ʔet haʔˈot ɡˈimel.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "desert_objective_approved.wav",
+        "wav_sha256": "595cd881f500f6c1a3cb16c92dfe0b43f261791ef8f7864d8930d0a141de5093",
+        "recipe_sha256": "882f46d7e60c2e2351f8772586111ae943b2eacbfb5526a342b271995c62a654",
+        "asset_id": "125219576278867"
+      }
     },
     "desert_letter": {
-      "text": "זֹאת הָאוֹת גִּימֶל. גִּימֶל כְּמוֹ גָּמָל."
+      "text": "זֹאת הָאוֹת גִּימֶל. גִּימֶל כְּמוֹ גָּמָל.",
+      "phonemes": "zot haʔˈot ɡˈimel. ɡˈimel kmo ɡamˈal.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "desert_letter_approved.wav",
+        "wav_sha256": "497aca5dce143fd91d72d330a55edbf6d7ecb9eba3503153056853d83b04ec3d",
+        "recipe_sha256": "7170341c8e62fbf5066adbed6f662f185eda03da834d7dc21bf25e02c5f5adbb",
+        "asset_id": "111656419630591"
+      }
     },
     "camel_rescue": {
-      "text": "אֵיזֶה יֹפִי! הַגָּמָל מִצְטָרֵף לַחֲבוּרָה."
+      "text": "אֵיזֶה יֹפִי! הַגָּמָל מִצְטָרֵף לַחֲבוּרָה.",
+      "phonemes": "ˈeze jˈofi! haɡamˈal mitstaʁˈef laxavurˈa.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "camel_rescue_approved.wav",
+        "wav_sha256": "f4d99ecd611278d7fa6a4dea269dfe443befba5ca9ad2662673b14d613d47cf0",
+        "recipe_sha256": "cf7f66e1043f3b2c4f268defe55c67d1244cf8f19d35b6b449bb780f10bded4d",
+        "asset_id": "71809890679614"
+      }
     },
     "camel_ability_guide": {
-      "text": "נוֹגְעִים בְּכַפְתּוֹר הַגָּמָל כְּדֵי לִרְכֹּב, וְנוֹגְעִים שׁוּב כְּדֵי לָרֶדֶת."
+      "text": "נוֹגְעִים בְּכַפְתּוֹר הַגָּמָל כְּדֵי לִרְכֹּב, וְנוֹגְעִים שׁוּב כְּדֵי לָרֶדֶת.",
+      "phonemes": "noɡʕˈim bekafˈtor haɡamˈal kedej liʁkˈov, venoɡʕˈim ʃˈuv kedej laʁˈedet.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "camel_ability_guide_approved.wav",
+        "wav_sha256": "ae0ab6101ce7d18c01e214da189fbb548a451abbfe40be2f97f386574c12d66a",
+        "recipe_sha256": "adff232fdcfefedde9868d01b07c479e2c9fdba2bf683f403c2fdf5ef3c22c48",
+        "asset_id": "81639670314859"
+      }
     },
     "desert_treasure_story": {
-      "text": "מָצָאנוּ אוֹצָר בַּמִּדְבָּר! עַכְשָׁיו נִפְתַּח לָנוּ הַשַּׁעַר לָאַרְמוֹן."
+      "text": "מָצָאנוּ אוֹצָר בַּמִּדְבָּר! עַכְשָׁיו נִפְתַּח לָנוּ הַשַּׁעַר לָאַרְמוֹן.",
+      "phonemes": "matsˈanu ʔotsˈar bamidbˈar! ʔaxʃˈav niftˈax lanˈu haʃaʔˈaʁ laʔaʁmˈon.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "desert_treasure_story_approved.wav",
+        "wav_sha256": "73acf797f7b97c2bd3ceb7056fb2809a8c6f48c7f8305e1bdf5632f47ec87c8d",
+        "recipe_sha256": "a5408991476603f68e67f82cf0649f52026cef5d7369ee4c0a13b577ebb97aed",
+        "asset_id": "78376732070114"
+      }
     },
     "desert_transition": {
-      "text": "כָּל הַחֲבֵרִים אִתָּנוּ. בּוֹא נֵלֵךְ לָאַרְמוֹן."
+      "text": "כָּל הַחֲבֵרִים אִתָּנוּ. בּוֹא נֵלֵךְ לָאַרְמוֹן.",
+      "phonemes": "kol haxaveʁˈim ʔitˈanu. bo neleˈx laʔaʁmˈon.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "desert_transition_approved.wav",
+        "wav_sha256": "7ad1f521fadcc69d5fa8ef515c75d72e81ecd5d0d3fe5552bb4166a5574db1b4",
+        "recipe_sha256": "8cb6220d69ff3b99352e0ebf942635db61a38db47e7f3073ce0c0ae2e8652ee8",
+        "asset_id": "101140466680014"
+      }
     },
     "castle_intro": {
-      "text": "הִגַּעְנוּ לָאַרְמוֹן! נַעֲזֹר לִשְׁלוֹשֶׁת הַחֲבֵרִים וְנִזְכֹּר יַחַד אָלֶף, בֵּית וְגִּימֶל."
+      "text": "הִגַּעְנוּ לָאַרְמוֹן! נַעֲזֹר לִשְׁלוֹשֶׁת הַחֲבֵרִים וְנִזְכֹּר יַחַד אָלֶף, בֵּית וְגִּימֶל.",
+      "phonemes": "hiɡˈaʕnu laʔaʁmˈon! naʕazˈoʁ liʃloʃˈet haxaveʁˈim venizkˈoʁ jaxˈad ʔˈalef, bˈet veɡˈimel.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "castle_intro_approved.wav",
+        "wav_sha256": "e73c21da74779b8ce0dd94988b1697472668b144dcf01d040810dfcd3e697487",
+        "recipe_sha256": "82db08baa4c8047a7f1729a73eb813f4eeb8da3da8d7fa37322405cedb0fe7cd",
+        "asset_id": "84189362342129"
+      }
     },
     "castle_objective": {
-      "text": "בְּחַר אֶת הַחָבֵר שֶׁמַּתְאִים לְכָל אוֹת, וְהַשַּׁעַר יִפָּתַח."
+      "text": "בְּחַר אֶת הַחָבֵר שֶׁמַּתְאִים לְכָל אוֹת, וְהַשַּׁעַר יִפָּתַח.",
+      "phonemes": "bexˈaʁ ʔet haxavˈeʁ ʃematʔˈim lekhol ʔˈot, vehaʃaʔˈaʁ jipatˈax.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "castle_objective_approved.wav",
+        "wav_sha256": "8a146b1cf1bb5878ec73ab834d0632373f855e2d6982cf10c3b33ec824b41839",
+        "recipe_sha256": "53ba36f5f96dfc7ed38473bd36ddec9714e859b8ec6aa7cc2158b1e80d392572",
+        "asset_id": "132848638473315"
+      }
     },
     "castle_mixed_success": {
-      "text": "נִפְלָא! זָכַרְתָּ אֶת כָּל שְׁלוֹשֶׁת הָאוֹתִיּוֹת."
+      "text": "נִפְלָא! זָכַרְתָּ אֶת כָּל שְׁלוֹשֶׁת הָאוֹתִיּוֹת.",
+      "phonemes": "niflˈa! zaxˈarta ʔet kol ʃloʃˈet haʔotijˈot.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "castle_mixed_success_approved.wav",
+        "wav_sha256": "4047982b01e0e6a114c36b318e3c298a29dcb4343b09f4dec6bcaf69c26640bf",
+        "recipe_sha256": "accdceab6f19589e3923aa1317a2577209d0794733259f7d98f064e063a85363",
+        "asset_id": "138397979673248"
+      }
     },
     "world_complete": {
-      "text": "כָּל הַכָּבוֹד! לָמַדְתָּ שָׁלוֹשׁ אוֹתִיּוֹת וְעָזַרְתָּ לָאַרְיֵה, לַבַּלּוֹן וְלַגָּמָל."
+      "text": "כָּל הַכָּבוֹד! לָמַדְתָּ שָׁלוֹשׁ אוֹתִיּוֹת וְעָזַרְתָּ לָאַרְיֵה, לַבַּלּוֹן וְלַגָּמָל.",
+      "phonemes": "kol hakavˈod! lamˈadta ʃalˈoʃ ʔotijˈot veʕazˈarta laʔaʁjˈe, labalˈon velaɡamˈal.",
+      "speed": 0.85,
+      "loudness_target_dbfs": -23,
+      "approval": {
+        "file": "world_complete_approved.wav",
+        "wav_sha256": "976983f81bd7137480acbc1c650fd9803d5bebb3ecb63bcfc248b8b31d4aeb91",
+        "recipe_sha256": "44225efe0de8f2c52e23063cd111b77d76648d5be5294514cb54f50e457049ff",
+        "asset_id": "81276531078405"
+      }
     },
     "lion_find": {
       "text": "זאת האות אָלֶף. איפה האריה?"

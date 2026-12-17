@@ -4,10 +4,23 @@ from importlib.metadata import version
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 
+PHONEMES = re.compile(r"[a-z\u0250-\u02ff\u0300-\u036f .,!?\-]{1,300}\Z")
+
+
+def validate_phonemes(value):
+    if not isinstance(value, str) or PHONEMES.fullmatch(value) is None:
+        raise ValueError("Explicit phonemes contain unsupported characters")
+
+
 def write_clip(payload, output):
+    phonemes = payload["phonemes"]
+    if phonemes is not None:
+        validate_phonemes(phonemes)
+
     from blue_onnx import BlueTTS
     from huggingface_hub import hf_hub_download
     import soundfile
@@ -27,9 +40,9 @@ def write_clip(payload, output):
                               revision=recipe["renikud_revision"], local_files_only=True)
     engine = BlueTTS(onnx_dir=str(blue), style_json=str(style), renikud_path=renikud,
                      config_path=str(blue / "tts.json"))
-    phonemes = payload["phonemes"]
     samples, rate = engine.synthesize(
-        phonemes or payload["text"], lang=recipe["language"], speed=recipe["speed"],
+        payload["text"] if phonemes is None else phonemes,
+        lang=recipe["language"], speed=recipe["speed"],
         text_is_phonemes=phonemes is not None, normalize_text=recipe["normalize_text"],
         total_step=recipe["steps"], cfg_scale=recipe["cfg_scale"], silence_duration=recipe["silence_duration"],
         pace_blend=recipe["pace_blend"], pace_dpt_ref=recipe["pace_dpt_ref"], peak_limit=recipe["peak_limit"],

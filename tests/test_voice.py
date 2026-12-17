@@ -1,7 +1,9 @@
 import copy
+from array import array
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import runpy
@@ -18,6 +20,7 @@ sys.path.insert(0, str(Path("scripts").resolve()))
 import voice
 import voice_assets as assets
 import voice_watch as watcher
+import bluetts
 
 
 APPROVED = {
@@ -83,6 +86,14 @@ class VoiceTests(unittest.TestCase):
             f"{item}_{event}" for item in ("lion", "balloon", "camel")
             for event in ("intro", "question", "success")
         }
+        world_one = {
+            clip_id for events in self.data["chapters"].values() for clip_id in events.values()
+        }
+        self.assertEqual(len(world_one), 27)
+        reviewed |= world_one
+        for key in world_one:
+            with self.subTest(reviewed_world_one=key):
+                self.assertIsNotNone(voice.current_approval(self.recipe, clips[key]))
         for key in reviewed:
             self.assertIsNotNone(voice.current_approval(self.recipe, clips[key]))
         self.assertFalse(any("approval" in clip for key, clip in clips.items() if key not in APPROVED and key not in reviewed))
@@ -120,6 +131,36 @@ class VoiceTests(unittest.TestCase):
             altered["clips"][key][field] = value
             voice.render(altered, self.cache, [key], engine)
         self.assertEqual(engine.call_count, 8)
+
+    def test_per_clip_speed_preserves_existing_approval_recipe(self):
+        approved = self.data["clips"]["bet"]
+        original_hash = voice.recipe_hash(self.recipe, approved)
+        sample = self.data["clips"]["sky_treasure_story"]
+        sample["speed"] = .85
+        self.assertEqual(self.recipe["speed"], .65)
+        self.assertEqual(voice.settings(self.recipe, sample)["synthesis"]["speed"], .85)
+        self.assertEqual(voice.recipe_hash(self.recipe, approved), original_hash)
+        self.assertNotEqual(voice.recipe_hash(self.recipe, sample),
+                            voice.recipe_hash(self.recipe, {**sample, "speed": .65}))
+        for invalid in (0, 3.1, True):
+            changed = copy.deepcopy(self.data)
+            changed["clips"]["sky_treasure_story"]["speed"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "clip speed"):
+                voice.catalog(voice.serialize(changed))
+
+    def test_loudness_normalization_targets_active_rms_without_clipping(self):
+        path = self.cache / "normalize.wav"
+        path.write_bytes(wav(values=(1000, -1000, 500, -500, 0, 0), seconds=.2))
+        voice.normalize_loudness(path, -23)
+        voice.validate(path, self.recipe)
+        with wave.open(str(path), "rb") as audio:
+            samples = array("h")
+            samples.frombytes(audio.readframes(audio.getnframes()))
+        active = [sample for sample in samples if abs(sample) >= 100]
+        rms_dbfs = 20 * math.log10(
+            math.sqrt(sum(sample * sample for sample in active) / len(active)) / 32767)
+        self.assertAlmostEqual(rms_dbfs, -23, delta=.1)
+        self.assertLess(max(abs(sample) for sample in samples), 32767)
 
     def test_approved_source_reused_then_cached(self):
         key = self.pending
@@ -170,6 +211,42 @@ class VoiceTests(unittest.TestCase):
         with patch.dict(os.environ, GUY_ASSET_KEY="fake", ROBLOX_API_KEY="fake", PYTHONUTF8="0"), \
              patch.object(voice, "__file__", str(adapter)):
             voice.synthesize(self.recipe, self.data["clips"]["bet"], self.cache / "unused.wav")
+
+    def test_bluetts_rejects_hebrew_vowel_marks_before_synthesis(self):
+        output = self.cache / "must-not-exist.wav"
+        for phonemes in ("ʔˈalefַ", "bˈet\u05b0", "ʔˈalef🙂", ""):
+            with self.subTest(phonemes=phonemes), self.assertRaisesRegex(
+                    ValueError, "unsupported characters"):
+                bluetts.write_clip({"phonemes": phonemes}, output)
+            self.assertFalse(output.exists())
+
+    def test_world_one_sample_phonemes_use_explicit_validated_path(self):
+        clips = self.data["clips"]
+        world_one = dict.fromkeys(
+            clip_id for events in self.data["chapters"].values() for clip_id in events.values())
+        for key in world_one:
+            with self.subTest(key=key):
+                self.assertIn("phonemes", clips[key])
+                bluetts.validate_phonemes(clips[key]["phonemes"])
+                self.assertEqual(clips[key]["speed"], .85)
+                self.assertEqual(clips[key]["loudness_target_dbfs"], -23)
+        self.assertEqual(self.recipe["speed"], .65)
+
+    def test_world_one_asr_findings_use_supported_hebrew_phonemes_and_stress(self):
+        clips = self.data["clips"]
+        for key in ("desert_objective", "camel_rescue", "camel_ability_guide",
+                    "sky_transition", "world_complete"):
+            with self.subTest(key=key):
+                bluetts.validate_phonemes(clips[key]["phonemes"])
+                self.assertIn("ɡ", clips[key]["phonemes"])
+                self.assertNotIn("gamal", clips[key]["phonemes"])
+        lion = clips["lion_ability_guide"]["phonemes"]
+        self.assertIn("lenatsˈeax", lion)
+        self.assertIn("veliftˈoax", lion)
+        self.assertNotIn("ˈoaʔ", lion)
+        self.assertIn("laʁˈedet", clips["camel_ability_guide"]["phonemes"])
+        self.assertEqual(clips["camel"]["phonemes"], APPROVED["camel"])
+        self.assertEqual(clips["gimel"]["phonemes"], APPROVED["gimel"])
 
     def test_wav_validation(self):
         path = self.cache / "signal.wav"

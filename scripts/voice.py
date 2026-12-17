@@ -4,6 +4,7 @@ from array import array
 from copy import deepcopy
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -26,6 +27,7 @@ RECIPE_FIELDS = {
     "language", "speed", "normalize_text", "steps", "cfg_scale", "silence_duration",
     "pace_blend", "pace_dpt_ref", "peak_limit", "sample_rate", "subtype",
 }
+CLIP_FIELDS = {"text", "phonemes", "speed", "loudness_target_dbfs", "approval"}
 
 
 def unique(pairs):
@@ -84,13 +86,17 @@ def catalog(raw):
                 raise ValueError(f"Invalid narration reference: {chapter}.{event}")
     asset_hashes = {}
     for key, clip in clips.items():
-        if not match(KEY, key) or not isinstance(clip, dict) or clip.keys() - {"text", "phonemes", "approval"}:
+        if not match(KEY, key) or not isinstance(clip, dict) or clip.keys() - CLIP_FIELDS:
             raise ValueError(f"Invalid clip: {key!r}")
         text = clip.get("text")
         if not match(r"[\u0591-\u05f4 !?.,…־–׳״-]{1,300}", text) or not re.search("[א-ת]", text):
             raise ValueError(f"Invalid Hebrew: {key}")
         if "phonemes" in clip and not match(r"[a-z\u0250-\u02ff\u0300-\u036f .,!?\-]{1,300}", clip["phonemes"]):
             raise ValueError(f"Invalid phonemes: {key}")
+        if "speed" in clip and not number(clip["speed"], 0.25, 3):
+            raise ValueError(f"Invalid clip speed: {key}")
+        if "loudness_target_dbfs" in clip and not number(clip["loudness_target_dbfs"], -36, -16):
+            raise ValueError(f"Invalid loudness target: {key}")
         if "approval" not in clip:
             continue
         approval = clip["approval"]
@@ -108,7 +114,11 @@ def catalog(raw):
 
 
 def settings(recipe, clip):
-    return {"synthesis": recipe, "text": clip["text"], "phonemes": clip.get("phonemes")}
+    clip_recipe = {**recipe, "speed": clip["speed"]} if "speed" in clip else recipe
+    result = {"synthesis": clip_recipe, "text": clip["text"], "phonemes": clip.get("phonemes")}
+    if "loudness_target_dbfs" in clip:
+        result["loudness_target_dbfs"] = clip["loudness_target_dbfs"]
+    return result
 
 
 def recipe_hash(recipe, clip):
@@ -155,6 +165,34 @@ def validate(path, recipe):
         raise ValueError("WAV is silent, too quiet, or clipped")
 
 
+def normalize_loudness(path, target_dbfs):
+    with wave.open(str(path), "rb") as audio:
+        params = audio.getparams()
+        if params.nchannels != 1 or params.sampwidth != 2 or params.comptype != "NONE":
+            raise ValueError("Loudness normalization requires mono PCM16 WAV")
+        samples = array("h")
+        samples.frombytes(audio.readframes(params.nframes))
+    if sys.byteorder != "little":
+        samples.byteswap()
+    if not samples:
+        raise ValueError("Cannot normalize an empty WAV")
+    peak = max(abs(sample) for sample in samples)
+    threshold = max(100, int(peak * 0.02))
+    active = [sample for sample in samples if abs(sample) >= threshold]
+    if not active or peak == 0:
+        raise ValueError("Cannot normalize a silent WAV")
+    rms = math.sqrt(sum(sample * sample for sample in active) / len(active))
+    target = 32767 * 10 ** (target_dbfs / 20)
+    ceiling = 32767 * 10 ** (-1 / 20)
+    gain = min(target / rms, ceiling / peak)
+    normalized = array("h", (round(sample * gain) for sample in samples))
+    if sys.byteorder != "little":
+        normalized.byteswap()
+    with wave.open(str(path), "wb") as audio:
+        audio.setparams(params)
+        audio.writeframes(normalized.tobytes())
+
+
 def render(data, cache, keys=None, engine=synthesize, upload=None):
     recipe = data["synthesis"]
     clips = data["clips"]
@@ -170,13 +208,14 @@ def render(data, cache, keys=None, engine=synthesize, upload=None):
     paths = {}
     for key in keys:
         clip = clips[key]
+        clip_recipe = settings(recipe, clip)["synthesis"]
         approval = current_approval(recipe, clip)
         digest = recipe_hash(recipe, clip)
         path = cache / (digest + ".wav")
         approved = approval and path.is_file() and file_hash(path) == approval["wav_sha256"]
         original = cache / "pronunciation-test" / approval["file"] if approval else None
         if not approved and original and original.is_file():
-            validate(original, recipe)
+            validate(original, clip_recipe)
             if file_hash(original) != approval["wav_sha256"]:
                 raise ValueError(f"Approved recording hash mismatch: {key}")
             with tempfile.TemporaryDirectory(dir=cache) as work:
@@ -187,9 +226,12 @@ def render(data, cache, keys=None, engine=synthesize, upload=None):
             with tempfile.TemporaryDirectory(dir=cache) as work:
                 temp = Path(work) / "clip.wav"
                 engine(recipe, clip, temp)
-                validate(temp, recipe)
+                validate(temp, clip_recipe)
+                if "loudness_target_dbfs" in clip:
+                    normalize_loudness(temp, clip["loudness_target_dbfs"])
+                validate(temp, clip_recipe)
                 temp.replace(path)
-        validate(path, recipe)
+        validate(path, clip_recipe)
         approved = approval and file_hash(path) == approval["wav_sha256"]
         print(key, "approved" if approved else "pending approval", path)
         if upload and not approved:
