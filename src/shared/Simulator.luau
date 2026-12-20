@@ -223,7 +223,7 @@ local function advanceBattle(battle, fighter, now, interval, totalHits)
     end
     if now < fighter.nextHit then return nil end
     fighter.nextHit = now + interval
-    battle.hits += 1
+    battle.hits = math.min(totalHits, battle.hits + 1)
     battle.won = battle.hits >= totalHits
     return if battle.won then "won" else "hit"
 end
@@ -266,7 +266,6 @@ function Simulator.cooperativeStep(battle, nearbyFighters, npcReady, now)
             fighter.contributed = true
             attacks = attacks or {}
             table.insert(attacks, id)
-            if battle.won then break end
         end
     end
     return attacks, npcStruck

@@ -477,6 +477,16 @@ function Island.build(config)
     eyes.Text, eyes.TextScaled, eyes.Font = "• ᴗ •", true, Enum.Font.GothamBold
     eyes.TextColor3, eyes.Parent = Color3.fromHex("332452"), face
 
+    local shower = group(island, "StarShower")
+    shower:SetAttribute("Active", false)
+    local showerCenter = part(shower, "Center", "ffe05b", point(table.unpack(config.shower.center)), Vector(1, 1, 1), false)
+    showerCenter.Transparency = 1
+    local showerStars = group(shower, "Stars")
+    for id, position in config.shower.stars do
+        local star = part(showerStars, id, "ffe05b", point(table.unpack(position)), Vector(1, 1, 1), false)
+        star.Transparency = 1
+    end
+
     local nest = plate(map, "Nest", "a876a0", 43, .45, 16, 12, .9, 11)
     for i, color in {"ffdf8f", "b79aff", "82e4d8"} do
         part(map, "Egg", color, point(43 + (i - 2) * 2.8, 2.75, 16 + i % 2),

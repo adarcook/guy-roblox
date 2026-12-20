@@ -1,5 +1,5 @@
 -- Positions are X/Y/Z offsets from the center of the running island.
-return {
+local config = {
     heroes = {"lion", "balloon", "camel"},
     coins = {
         {0, 7}, {0, -1}, {-5, -10}, {-13, -19}, {-25, -29}, {-38, -38},
@@ -18,7 +18,18 @@ return {
         {pet = "camel", cost = 22, boost = 4},
     },
     guardian = {offset = 16, radius = 13, interval = 1.6, hits = 4},
-    cloud = {position = {-111, 6, -50}, radius = 13, watchRadius = 34, hits = 5, npcHits = 2, reset = 14, rewardId = "forest_team_victory"},
+    cloud = {position = {-111, 6, -50}, radius = 13, watchRadius = 34, hits = 5, npcHits = 2,
+        arrival = 1, duration = 35, victory = 3, reset = 14, rewardId = "forest_team_victory"},
+    shower = {
+        firstDelay = 45, interval = 95, duration = 22, radius = 4, value = 2,
+        center = {0, 2.7, 23},
+        stars = {
+            shower_west = {-11, 2.7, 26},
+            shower_north = {-5, 2.7, 11},
+            shower_east = {10, 2.7, 15},
+            shower_south = {12, 2.7, 30},
+        },
+    },
     secretStar = {position = {-178, -3}, radius = 8},
     rewardIds = {secretStar = "secret_giant_star", guardianVictory = "guardian_first_victory", skyTreasure = "sky_island_treasure", forestChest = "forest_chest_reward", desertChest = "desert_chest_reward", desertTreasure = "desert_oasis_treasure", worldOne = "world_one_completion"},
     starRewards = {
@@ -51,3 +62,9 @@ return {
     baseSpeed = 16,
     maxTraining = 12,
 }
+
+for id in config.shower.stars do
+    config.starRewards[id] = {value = config.shower.value}
+end
+
+return config

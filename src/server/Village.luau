@@ -4,9 +4,9 @@ local PhysicsService = game:GetService("PhysicsService")
 local Village = {}
 local actorGroup, villagerGroup = "GuyCharacters", "GuyVillagers"
 local routes = {
-    {name = "Noa", label = "נועה", shirt = "7551ad", skin = "bd8966", ground = .22,
+    {name = "Noa", label = "נועה", shirt = "7551ad", skin = "bd8966", ground = .22, showerX = -5,
         stops = {{-14, 30}, {-14, 17}, {-8, 10}}, hair = "727320877", hat = "1678340845", jacket = 8516612751, pants = 398634487},
-    {name = "Eitan", label = "איתן", shirt = "d2773d", skin = "e5b588", ground = .22,
+    {name = "Eitan", label = "איתן", shirt = "d2773d", skin = "e5b588", ground = .22, showerX = 5,
         stops = {{10, 33}, {16, 20}, {15, 11}}, hair = "62692030", face = 7074764, jacket = 6984765766, pants = 382538503},
     {name = "Yael", label = "יעל", shirt = "328d8d", skin = "d6a17c", ground = .16,
         stops = {{-49, 13}, {-51, -1}, {-57, -21}}, hat = "228449997", jacket = 8516609675, pants = 382537950},
@@ -101,6 +101,7 @@ local function patrol(model, folder, origin, spec, village)
     end)
     local marker = starMarker(model.Head)
     if spec.helper then village.helper, village.cheer = root, tracks.cheer end
+    local showerStop = spec.showerX and village.showerPosition + Vector3.new(spec.showerX, -2.5, 2)
 
     local index, laps, waitUntil, greetAt = 1, 0, 0, 0
     local target, reached, moveAt
@@ -108,12 +109,14 @@ local function patrol(model, folder, origin, spec, village)
         task.wait(.35)
         local now = os.clock()
         local helping = spec.helper and village.assisting
-        local nextTarget = if helping then village.assistPosition else stops[index]
+        local watchingShower = showerStop and village.showerActive
+        local reacting = helping or watchingShower
+        local nextTarget = if helping then village.assistPosition elseif watchingShower then showerStop else stops[index]
         if target ~= nextTarget then
             marker.Enabled = false
             target, reached, moveAt = nextTarget, false, now
-            humanoid.WalkSpeed = if helping or index == 3 then 14 else 8
-            if not helping and index == 2 and laps % 2 == 1 then
+            humanoid.WalkSpeed = if reacting or index == 3 then 14 else 8
+            if not reacting and index == 2 and laps % 2 == 1 then
                 humanoid.Jump = true
                 tracks.jump:Play()
             end
@@ -122,7 +125,9 @@ local function patrol(model, folder, origin, spec, village)
             local delta = root.Position - target
             if Vector3.new(delta.X, 0, delta.Z).Magnitude < 2.5 and math.abs(delta.Y) < 5 then
                 reached, waitUntil = true, now + 1.8
-                if not helping and index == 3 then
+                if watchingShower then
+                    tracks.cheer:Play()
+                elseif not reacting and index == 3 then
                     marker.Enabled = true
                     tracks.cheer:Play()
                 end
@@ -130,13 +135,13 @@ local function patrol(model, folder, origin, spec, village)
                 -- Recover a villager from scenery or a fall without affecting the player.
                 model:PivotTo(CFrame.new(start))
                 target = nil
-                if not helping then index = 1 end
+                if not reacting then index = 1 end
             end
-        elseif not helping and now >= waitUntil then
+        elseif not reacting and now >= waitUntil then
             index = index % #stops + 1
             if index == 1 then laps += 1 end
         end
-        if reached and not helping and now >= greetAt then
+        if reached and not reacting and now >= greetAt then
             for _, player in Players:GetPlayers() do
                 local avatar = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
                 if avatar and player:GetAttribute("GuyAdventure") == false and (avatar.Position - root.Position).Magnitude <= 9 then
@@ -174,8 +179,8 @@ local function createAvatar(spec)
     return nil
 end
 
-function Village.start(island, origin, cloudPosition)
-    local village = {assistPosition = cloudPosition + Vector3.new(4, -2.9, -4)}
+function Village.start(island, origin, cloudPosition, showerPosition)
+    local village = {assistPosition = cloudPosition + Vector3.new(4, -2.9, -4), showerPosition = showerPosition}
     local folder = Instance.new("Folder")
     folder.Name, folder.Parent = "Villagers", island
     for _, spec in routes do

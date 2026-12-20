@@ -23,8 +23,10 @@ local firstPickup = Config.coins[1]
 local islandOrigin = island.Coins:FindFirstChild("1").Position
     - Vector3.new(firstPickup[1], 2.25, firstPickup[2])
 local cloud = island.ForestCloud.Center
+local shower = island.StarShower
+local showerStars = shower.Stars:GetChildren()
 Village.registerCollisionGroups(castleGate)
-local village = Village.start(island, islandOrigin, cloud.Position)
+local village = Village.start(island, islandOrigin, cloud.Position, shower.Center.Position)
 local store = if game.GameId ~= 0 and not RunService:IsStudio()
     then game:GetService("DataStoreService"):GetDataStore("GuyCollection_v1") else nil
 local sessions = {}
@@ -189,25 +191,45 @@ local function newCloudBattle()
 end
 
 local cloudBattle, cloudResetAt = newCloudBattle(), 0
+local cloudArrivalAt, cloudEndsAt, cloudVictoryEndsAt = 0, 0, 0
 local cloudCaption = cloud.Status.Caption
 local cloudName = "הענן השובב"
 local function updateCloudLabel()
     cloudCaption.Text = if cloudBattle.won then "ניצחון! ✨" else cloudName .. "\n" .. string.rep("♥ ", Config.cloud.hits - cloudBattle.hits)
 end
-updateCloudLabel()
+local function finishCloud(now)
+    village.assisting = false
+    cloudResetAt = now + Config.cloud.reset
+    cloud:SetAttribute("Phase", "idle")
+    cloudCaption.Text = "☁"
+    cloudBattle = newCloudBattle()
+end
+cloud:SetAttribute("Phase", "idle")
+cloudCaption.Text = "☁"
 
 task.spawn(function()
-    local fighters = {}
+    local fighters, watchers = {}, {}
+    local showerStartsAt, showerEndsAt = os.clock() + Config.shower.firstDelay, 0
     while task.wait(.2) do
         local now = os.clock()
-        if now < cloudResetAt then continue end
-        local watched = false
+        table.clear(watchers)
+        table.clear(fighters)
+        local activePlayers = false
         for player, session in sessions do
             local root = activeAvatar(player, session)
             if not root then continue end
+            activePlayers = true
+            if village.showerActive and now < showerEndsAt then
+                for _, star in showerStars do
+                    if not session.simulator.rewards[star.Name] and (root.Position - star.Position).Magnitude <= Config.shower.radius then
+                        grantStarReward(player, session, star.Name)
+                    end
+                end
+            end
+            if now < cloudResetAt or cloudBattle.won then continue end
             local distance = (root.Position - cloud.Position).Magnitude
             if distance <= Config.cloud.watchRadius then
-                watched = true
+                watchers[player] = true
                 if distance <= Config.cloud.radius and not session.challenge and not session.finalActive then
                     local state = session.simulator
                     if Simulator.hasLion(state) and state.lastPet == "lion" then
@@ -219,14 +241,29 @@ task.spawn(function()
                 end
             end
         end
-        village.assisting = watched
-        if not watched or cloudBattle.won then
-            if cloudBattle.hits > 0 or next(cloudBattle.fighters) or cloudBattle.npc.nextHit then
-                cloudBattle = newCloudBattle()
-                updateCloudLabel()
-            end
+        if village.showerActive and now >= showerEndsAt then
+            village.showerActive = false
+            shower:SetAttribute("Active", false)
+            showerStartsAt = now + Config.shower.interval
+        elseif not village.showerActive and activePlayers and now >= showerStartsAt then
+            village.showerActive, showerEndsAt = true, now + Config.shower.duration
+            shower:SetAttribute("Active", true)
         end
-        if watched then
+
+        local phase = cloud:GetAttribute("Phase")
+        if phase == "victory" then
+            if now >= cloudVictoryEndsAt then finishCloud(now) end
+        elseif phase == "idle" then
+            if next(watchers) then
+                cloud:SetAttribute("Phase", "arrival")
+                updateCloudLabel()
+                village.assisting = true
+                cloudArrivalAt, cloudEndsAt = now + Config.cloud.arrival, now + Config.cloud.duration
+            end
+        elseif not next(watchers) or now >= cloudEndsAt then
+            finishCloud(now)
+        elseif now >= cloudArrivalAt then
+            if phase == "arrival" then cloud:SetAttribute("Phase", "battle") end
             local helper = village.helper
             local npcReady = helper ~= nil and (helper.Position - village.assistPosition).Magnitude < 5
             local attacks, npcStruck = Simulator.cooperativeStep(cloudBattle, fighters, npcReady, now)
@@ -237,11 +274,18 @@ task.spawn(function()
                 task.delay(.25, function() cloud.Color = Color3.fromHex("9e8be3") end)
             end
             if attacks then
-                for _, player in attacks do cue:FireClient(player, "cloudStrike") end
+                local strikers = {}
+                for _, player in attacks do
+                    cue:FireClient(player, "cloudStrike")
+                    table.insert(strikers, player.UserId)
+                end
+                for player in watchers do cue:FireClient(player, "cloudTeamStrike", strikers) end
             end
             if cloudBattle.won then
                 village.assisting = false
-                cloudResetAt = now + Config.cloud.reset
+                cloudVictoryEndsAt = now + Config.cloud.victory
+                cloud:SetAttribute("Phase", "victory")
+                if village.cheer then village.cheer:Play() end
                 for player, fighter in cloudBattle.fighters do
                     if fighter.contributed and fighters[player] then
                         if not grantStarReward(player, sessions[player], Config.cloud.rewardId) then
@@ -251,7 +295,6 @@ task.spawn(function()
                 end
             end
         end
-        table.clear(fighters)
     end
 end)
 

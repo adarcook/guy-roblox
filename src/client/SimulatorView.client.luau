@@ -1,6 +1,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("SimulatorConfig"))
 local Simulator = require(ReplicatedStorage:WaitForChild("Simulator"))
@@ -347,6 +349,14 @@ guardianVisibility()
 local attackUntil = 0
 local attackTarget = guardian
 local forestCloud = world:WaitForChild("ForestCloud"):WaitForChild("Center")
+local shower = world:WaitForChild("StarShower")
+local showerStars = {}
+for id in Config.shower.stars do
+    local anchor = shower.Stars:WaitForChild(id)
+    local visual = starVisual("ShowerStar", anchor.Position, 88, 90)
+    visual.light:Destroy()
+    showerStars[id] = visual
+end
 local guardianHome = guardian.Position
 local lastWord, follower, followPose
 local followerGroundParams = RaycastParams.new()
@@ -548,6 +558,14 @@ Instance.new("UICorner", edgeGuide).CornerRadius = UDim.new(1, 0)
 local edgeGuideStroke = Instance.new("UIStroke", edgeGuide)
 edgeGuideStroke.Color, edgeGuideStroke.Thickness = Color3.fromHex("fff2a8"), 2
 local function updateGuide()
+    if shower:GetAttribute("Active") then
+        for id, visual in showerStars do
+            if not player:GetAttribute("GuyStarReward_" .. id) then
+                guide.Enabled, guide.Adornee = true, visual.part
+                return
+            end
+        end
+    end
     if player:GetAttribute("GuySolved_lion") and not player:GetAttribute("GuyGuardianWon") then
         guide.Enabled, guide.Adornee = true, guardian
         return
@@ -712,6 +730,56 @@ end
 
 local eggHintAt = 0
 local abilityNarrated = {}
+local function updateShower()
+    local active, hasStars = shower:GetAttribute("Active"), false
+    for id, visual in showerStars do
+        local available = active and not player:GetAttribute("GuyStarReward_" .. id)
+        visual.part.Parent = if available then world else nil
+        hasStars = hasStars or available
+        if available then
+            visual.burst:Emit(8)
+            visual.part.Position = visual.base + Vector3.new(0, 8, 0)
+            TweenService:Create(visual.part, TweenInfo.new(.65, Enum.EasingStyle.Bounce), {Position = visual.base}):Play()
+        end
+    end
+    updateGuide()
+    if root.Enabled and hasStars and not challenge.Visible then announce("🌠  ⭐  ↓", 4) end
+end
+shower:GetAttributeChangedSignal("Active"):Connect(updateShower)
+for id, visual in showerStars do
+    player:GetAttributeChangedSignal("GuyStarReward_" .. id):Connect(function()
+        visual.part.Parent = nil
+        updateGuide()
+    end)
+end
+updateShower()
+
+local function updateCloud()
+    local phase = forestCloud:GetAttribute("Phase")
+    local visible = phase ~= nil and phase ~= "idle"
+    for _, part in forestCloud.Parent:GetChildren() do
+        if part:IsA("BasePart") then
+            part.LocalTransparencyModifier = if visible and phase ~= "arrival" then 0 else 1
+            if phase == "arrival" then
+                TweenService:Create(part, TweenInfo.new(Config.cloud.arrival), {LocalTransparencyModifier = 0}):Play()
+            end
+        end
+    end
+    local avatar = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if phase == "arrival" and root.Enabled and avatar and not challenge.Visible
+        and (avatar.Position - forestCloud.Position).Magnitude <= Config.cloud.watchRadius then
+        guide.Adornee, guide.Enabled = forestCloud, true
+        announce("☁️  🦁  ⚔️", 3)
+        if os.clock() >= speechUntil then
+            Audio.play(if player:GetAttribute("GuySolved_lion") then "lion_ability_guide" else "forest_objective")
+        end
+    elseif phase == "idle" and guide.Adornee == forestCloud then
+        updateGuide()
+    end
+end
+forestCloud:GetAttributeChangedSignal("Phase"):Connect(updateCloud)
+updateCloud()
+
 cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, answerToken)
     if not root.Enabled then return end
     if kind == "challengeSync" then
@@ -795,6 +863,19 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, ans
     elseif kind == "cloudStrike" then
         attackTarget, attackUntil = forestCloud, os.clock() + 1.1
         if os.clock() >= speechUntil then Audio.feedback(false) end
+    elseif kind == "cloudTeamStrike" then
+        for _, userId in detail do
+            local teammate = Players:GetPlayerByUserId(userId)
+            local avatar = teammate and teammate.Character and teammate.Character:FindFirstChild("HumanoidRootPart")
+            if not avatar then continue end
+            local spark = Instance.new("Part")
+            spark.Name, spark.Shape, spark.Size = "LionSpark", Enum.PartType.Ball, Vector3.one * .7
+            spark.Material, spark.Color = Enum.Material.Neon, Color3.fromHex("ffdb75")
+            spark.Anchored, spark.CanCollide, spark.CanTouch, spark.CanQuery = true, false, false, false
+            spark.Position, spark.Parent = avatar.Position, world
+            TweenService:Create(spark, TweenInfo.new(.24), {Position = forestCloud.Position}):Play()
+            Debris:AddItem(spark, .3)
+        end
     elseif kind == "cloudVictory" then
         announce("ניצחנו יחד! ✨", 3)
         rewardCelebration()
@@ -847,6 +928,11 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, ans
         announce("+" .. Config.coinReward .. " ⭐", 1.5)
         if os.clock() >= speechUntil then Audio.feedback(true) end
     elseif kind == "starReward" then
+        if Config.shower.stars[detail] then
+            announce("🌠  ⭐ +" .. earned, 2)
+            Audio.feedback(true)
+            return
+        end
         local rewardName = if detail == Config.rewardIds.secretStar then "כוכב סודי!" elseif detail == Config.rewardIds.skyTreasure then "אוצר השמיים!" elseif detail == Config.rewardIds.forestChest or detail == Config.rewardIds.desertChest then "פתחנו את האוצר!" elseif detail == Config.rewardIds.desertTreasure then "אוצר המדבר!" elseif detail == Config.rewardIds.worldOne then "הצלחת להכיר שלוש אותיות!" elseif detail == Config.cloud.rewardId then "ניצחנו יחד!" else "ניצחון על השומר!"
         for _, spec in Config.chests do
             if detail == spec.rewardId then

@@ -415,6 +415,24 @@ assert(Simulator.coins(restoredTeam) == beforeTeam + Config.starRewards[forest.r
 assert(not Simulator.reward(restoredTeam, forest.rewardId) and not restoredTeam.rewards[Config.rewardIds.guardianVictory])
 print("Passed NPC damage cap, shared lion strikes, retreat and one-time team stars across saves")
 
+local finalStrike = {hits = forest.hits - 1, fighters = {player = {nextHit = 1}, partner = {nextHit = 1}}, npc = {hits = 0}}
+local winners = Simulator.cooperativeStep(finalStrike, team, false, 1)
+assert(finalStrike.won and finalStrike.hits == forest.hits and #winners == 2)
+assert(finalStrike.fighters.player.contributed and finalStrike.fighters.partner.contributed)
+
+local showerA, showerB = Simulator.restore(nil), Simulator.restore(nil)
+local showerCount = 0
+for id in Config.shower.stars do
+    assert(Simulator.reward(showerA, id) and not Simulator.reward(showerA, id))
+    assert(not showerB.rewards[id])
+    assert(Simulator.reward(showerB, id))
+    showerCount += 1
+end
+local afterShower = Simulator.restore(Simulator.merge(showerA, showerB))
+assert(Simulator.coins(afterShower) == Config.shower.value * showerCount)
+assert(not Simulator.hasLion(afterShower) and not Simulator.canEnterCastle(afterShower))
+print("Passed simultaneous finishing strikes and independent, save-safe shower rewards")
+
 -- Lion upgrades: locked until Aleph, server-side costs, speed, save and merges.
 local upgrades = Simulator.restore(nil)
 assert(Simulator.upgradeLion(upgrades) == nil)
