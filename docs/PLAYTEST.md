@@ -10,6 +10,8 @@ Local verification covered 20 Studio smoke phases through castle completion. On 
 
 The Creator Dashboard listed version 37 as the live release before this change. Its 16 gameplay scripts matched `0aa0b10`. For rollback, open version 37 as a local copy from Studio's Version History and republish it to the same private place if no player has earned the forest reward. If the reward has been earned, ship a corrective build that disables the encounter while retaining `forest_team_victory` in the reward configuration. Version 37 cannot preserve that reward when saving player progress. [Place version history](https://create.roblox.com/dashboard/creations/experiences/10788254967/places/118015300151543/version-history) · [Roblox rollback instructions](https://create.roblox.com/docs/projects/version-history)
 
+Studio published the verified build from `24fd8bbc2e4e765a27630486788da21a1df9c678` to private Guy Playtest as version 41. Creator Dashboard confirmed version 41 under published versions, and all 18 script fingerprints matched the local Rojo artifact after publication. The local build SHA-256 was `2e621bf8e874aaaf73583750e0d43c6d5e409beb912aa698812755cb3b8e0992`.
+
 ## World 1 — The Three Lost Heroes, v0.1 candidate — 16 December 2026
 
 Work continues on the existing local branch `codex/hero-evolution-stars` after checkpoint `99b8e7e`. This is a local review candidate, not ready for Guy's acceptance playtest. No place was published during this work and nothing was merged to `main`.
