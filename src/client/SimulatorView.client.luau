@@ -14,6 +14,12 @@ local landmarks = world:WaitForChild("Words")
 local pickups = world:WaitForChild("Coins")
 local chestFolder = world:WaitForChild("Scenery"):WaitForChild("TreasureChests")
 local eggPrompt = world:WaitForChild("Scenery"):WaitForChild("Nest"):WaitForChild("ProximityPrompt")
+local castleGate = world.Scenery:WaitForChild("Castle"):WaitForChild("Gate")
+local function updateCastleGate()
+    castleGate.LocalTransparencyModifier = if player:GetAttribute("GuyWorldOneComplete") then .7 else 0
+end
+player:GetAttributeChangedSignal("GuyWorldOneComplete"):Connect(updateCastleGate)
+updateCastleGate()
 
 local root = Instance.new("ScreenGui")
 root.Name = "RunningIslandHUD"

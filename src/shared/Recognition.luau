@@ -13,7 +13,8 @@ function Recognition.clear(session)
 end
 
 function Recognition.matches(session, id, token)
-    return session.challenge == id and type(token) == "number" and token == session.challengeToken
+    return type(id) == "string" and session.challenge == id
+        and type(token) == "number" and token == session.challengeToken
 end
 
 return Recognition

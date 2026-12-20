@@ -23,7 +23,7 @@ local firstPickup = Config.coins[1]
 local islandOrigin = island.Coins:FindFirstChild("1").Position
     - Vector3.new(firstPickup[1], 2.25, firstPickup[2])
 local cloud = island.ForestCloud.Center
-Village.registerCollisionGroups()
+Village.registerCollisionGroups(castleGate)
 local village = Village.start(island, islandOrigin, cloud.Position)
 local store = if game.GameId ~= 0 and not RunService:IsStudio()
     then game:GetService("DataStoreService"):GetDataStore("GuyCollection_v1") else nil
@@ -105,10 +105,9 @@ local function join(player)
     session.loadFailed = not ok
     session.state.offline = not ok
     player:SetAttribute("GuyAdventure", false)
-    player:SetAttribute("GuyGuardianWon", false)
+    session.battle.won = session.simulator.rewards[Config.rewardIds.guardianVictory] == true
+    player:SetAttribute("GuyGuardianWon", session.battle.won)
     player:SetAttribute("GuyMounted", false)
-    castleGate.CanCollide = not session.simulator.rewards[Config.rewardIds.worldOne]
-    castleGate.Transparency = if castleGate.CanCollide then 0 else .7
     player:SetAttribute("GuyFoundAnimal", next(session.simulator.words) ~= nil)
     for id, record in session.simulator.learning do
         if record.completed then player:SetAttribute("GuySolved_" .. id, true) end
@@ -120,7 +119,7 @@ local function join(player)
     end
     player.RespawnLocation = spawn
     player.CharacterAdded:Connect(function(character)
-        Village.trackCharacter(character)
+        Village.trackCharacter(player, character)
         if session.mountSeat then session.mountSeat:Destroy(); session.mountSeat = nil end
         player:SetAttribute("GuyMounted", false)
         local root = character:WaitForChild("HumanoidRootPart")
@@ -165,8 +164,7 @@ end
 
 local function challengeContains(session, id, root)
     if session.finalActive then
-        local position = Vector3.new(castleGate.Position.X, root.Position.Y, castleGate.Position.Z)
-        return (root.Position - position).Magnitude <= 9
+        return (root.Position - castleGate.Position).Magnitude <= 9
     end
     if session.chest then
         local chest = chestFolder:FindFirstChild(session.chest)
@@ -305,8 +303,11 @@ task.spawn(function()
                     break
                 end
             end
-            local castlePosition = Vector3.new(castleGate.Position.X, position.Y, castleGate.Position.Z)
-            local atCastle = (position - castlePosition).Magnitude <= 9
+            local atCastle = (position - castleGate.Position).Magnitude <= 9
+            if session.challenge and not challengeContains(session, session.challenge, root) then
+                clearChallenge(player, session)
+            end
+            if not atCastle then session.finalActive, session.finalIndex = false, nil end
             local aleph = island.Words.lion
             local arena = aleph.Position + Vector3.new(Config.guardian.offset, 2.7, 0)
             local nearby = (Vector3.new(position.X, arena.Y, position.Z) - arena).Magnitude <= Config.guardian.radius
@@ -500,6 +501,8 @@ gatePrompt.Triggered:Connect(function(player)
     local session = sessions[player]
     local root = activeAvatar(player, session)
     if root and (root.Position - gatePrompt.Parent.Position).Magnitude <= gatePrompt.MaxActivationDistance + 1 then
+        clearChallenge(player, session)
+        session.finalActive, session.finalIndex, session.visited = false, nil, nil
         setAdventure(player, session, true)
     end
 end)
@@ -547,8 +550,11 @@ answer.OnServerEvent:Connect(function(player, id, choice, token)
             session.finalIndex += 1
             if session.finalIndex <= 3 then
                 local nextLetter = Config.heroes[session.finalIndex]
+                local sequence = session.challengeSequence
                 task.delay(.8, function()
-                    if player.Parent == Players and session.finalActive then
+                    local currentRoot = activeAvatar(player, session)
+                    if currentRoot and session.finalActive and session.challengeSequence == sequence
+                        and challengeContains(session, nextLetter, currentRoot) then
                         local nextToken = Recognition.issue(session, nextLetter)
                         cue:FireClient(player, "finalQuestion", nextLetter, nextToken)
                     end
@@ -557,7 +563,6 @@ answer.OnServerEvent:Connect(function(player, id, choice, token)
                 session.finalActive, session.finalIndex = false, nil
                 Recognition.clear(session)
                 if Simulator.canCompleteWorldOne(session.simulator) then
-                    castleGate.CanCollide, castleGate.Transparency = false, .7
                     cue:FireClient(player, "castleComplete")
                     grantStarReward(player, session, Config.rewardIds.worldOne)
                 end

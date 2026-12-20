@@ -23,19 +23,33 @@ local clips = {
     cheer = {507770677, Enum.AnimationPriority.Action},
 }
 
-function Village.registerCollisionGroups()
+local castleGroup, graduateGroup = "GuyCastleGate", "GuyCastleGraduates"
+
+function Village.registerCollisionGroups(gate)
     PhysicsService:RegisterCollisionGroup(actorGroup)
     PhysicsService:RegisterCollisionGroup(villagerGroup)
+    PhysicsService:RegisterCollisionGroup(castleGroup)
+    PhysicsService:RegisterCollisionGroup(graduateGroup)
     PhysicsService:CollisionGroupSetCollidable(actorGroup, villagerGroup, false)
     PhysicsService:CollisionGroupSetCollidable(villagerGroup, villagerGroup, false)
+    PhysicsService:CollisionGroupSetCollidable(graduateGroup, villagerGroup, false)
+    PhysicsService:CollisionGroupSetCollidable(graduateGroup, castleGroup, false)
+    gate.CollisionGroup, gate.CanCollide = castleGroup, true
 end
 
-function Village.trackCharacter(character)
+function Village.trackCharacter(player, character)
     local function assign(part)
-        if part:IsA("BasePart") then part.CollisionGroup = actorGroup end
+        if part:IsA("BasePart") then
+            part.CollisionGroup = if player:GetAttribute("GuyWorldOneComplete") then graduateGroup else actorGroup
+        end
+    end
+    local function refresh()
+        for _, part in character:GetDescendants() do assign(part) end
     end
     character.DescendantAdded:Connect(assign)
-    for _, part in character:GetDescendants() do assign(part) end
+    local changed = player:GetAttributeChangedSignal("GuyWorldOneComplete"):Connect(refresh)
+    character.Destroying:Once(function() changed:Disconnect() end)
+    refresh()
 end
 
 local function starMarker(head)
