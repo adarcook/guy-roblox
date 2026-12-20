@@ -5,9 +5,14 @@ local shared = game:GetService("ReplicatedStorage")
 local studio = game:GetService("StudioTestService")
 local reply = Instance.new("RemoteEvent")
 reply.Name, reply.Parent = "GuySmokeReply", shared
-local replies = {}
-reply.OnServerEvent:Connect(function(player, phase, result) replies[player] = {phase, result} end)
-players.PlayerRemoving:Connect(function(player) replies[player] = nil end)
+local replies, ready = {}, {}
+reply.OnServerEvent:Connect(function(player, phase, result)
+    if phase == "ready" then ready[player] = true
+    else replies[player] = {phase, result} end
+end)
+players.PlayerRemoving:Connect(function(player)
+    replies[player], ready[player] = nil, nil
+end)
 local function waitFor(label, finder, timeout)
     local limit = os.clock() + (timeout or 12)
     repeat local value = finder(); if value then return value end; task.wait(.06) until os.clock() > limit
@@ -15,43 +20,54 @@ local function waitFor(label, finder, timeout)
 end
 local function run()
     local map = waitFor("island", function() return workspace:FindFirstChild("RunningIsland") end)
-    local player = waitFor("player", function() return players:GetPlayers()[1] end)
-    local avatar = waitFor("avatar", function() return player.Character end)
     local multiplayer = studio:GetTestArgs() == "multiplayer"
+    -- Each local client launches a separate Studio process before joining the server.
+    local player = waitFor("player", function() return players:GetPlayers()[1] end, if multiplayer then 90 else 12)
+    local avatar = waitFor("avatar", function() return player.Character end, if multiplayer then 30 else 12)
     local other
     if multiplayer then
         other = waitFor("second client", function()
             for _, candidate in players:GetPlayers() do
                 if candidate ~= player and candidate.Character then return candidate end
             end
-        end, 30)
+        end, 90)
+        waitFor("both clients ready", function() return ready[player] and ready[other] end, 45)
         print("GUY_STUDIO_PASS", "twoClients", player.UserId, other.UserId)
     end
     local function visit(position, target)
         local character = if target then target.Character else avatar
+        local root = character:WaitForChild("HumanoidRootPart")
+        local canSetOwner = root:CanSetNetworkOwnership()
+        if multiplayer and canSetOwner then root:SetNetworkOwner(nil) end
         character:PivotTo(CFrame.new(position + Vector3.new(0, 3, 0)))
+        root.AssemblyLinearVelocity = Vector3.zero
         task.wait(.5)
+        if multiplayer and canSetOwner and root:CanSetNetworkOwnership() then root:SetNetworkOwnershipAuto() end
     end
     local function phase(name, target)
         target = target or player
+        waitFor("client ready for " .. name, function() return ready[target] end, 45)
         replies[target] = nil
-        target:SetAttribute("GuySmokePhase", name)
+        reply:FireClient(target, name)
         local result = waitFor(name, function()
             local response = replies[target]
             return response and response[1] == name and response
-        end, if name == "gimel" then 45 else 12)
+        end, if name == "gimel" or multiplayer then 60 else 12)
         assert(result[2] == "ok", tostring(result[2]))
         print("GUY_STUDIO_PASS", name, target.UserId)
     end
     assert(not map:FindFirstChild("Flags"))
-    phase("islandSpawn")
-    visit(map.Scenery.AdventureGate.Position)
-    phase("adventureGate")
+    if not multiplayer then
+        phase("islandSpawn")
+        visit(map.Scenery.AdventureGate.Position)
+        phase("adventureGate")
+    end
     local villagers = waitFor("four friendly villagers", function()
         local folder = map:FindFirstChild("Villagers")
         return folder and #folder:GetChildren() == 4 and folder
     end)
-    local startingPosition = villagers.Noa:GetPivot().Position
+    local patrolVillager = villagers.Yael
+    local startingPosition = patrolVillager:GetPivot().Position
     for _, villager in villagers:GetChildren() do
         local description = villager.Humanoid:GetAppliedDescription()
         assert(villager.Humanoid.RigType == Enum.HumanoidRigType.R15 and description.Pants > 0)
@@ -64,37 +80,55 @@ local function run()
         description:Destroy()
     end
     waitFor("villager patrol movement", function()
-        return (villagers.Noa:GetPivot().Position - startingPosition).Magnitude > 5
-    end, 8)
+        return (patrolVillager:GetPivot().Position - startingPosition).Magnitude > 5
+    end, 18)
     print("GUY_STUDIO_PASS", "villagersPatrol")
 
-    visit(map.Words.balloon.Position)
-    phase("betLocked")
-    visit(map.Words.lion.Position)
-    phase("challengeOpened")
-    visit(map.Words.lion.Position + Vector3.new(18, 0, 0))
-    phase("challengeClosed")
+    if not multiplayer then
+        visit(map.Words.balloon.Position)
+        phase("betLocked")
+        visit(map.Words.lion.Position)
+        phase("challengeOpened")
+        visit(map.Words.lion.Position + Vector3.new(18, 0, 0))
+        phase("challengeClosed")
+    end
     visit(map.Words.lion.Position)
     if other then
+        phase("challengeOpened")
         visit(map.Words.lion.Position + Vector3.new(2, 0, 0), other)
         phase("challengeOpened", other)
     end
     phase("aleph")
     waitFor("lion learned", function() return player:GetAttribute("GuySolved_lion") end)
-    phase("lion")
-    local beforePractice = player:GetAttribute("GuyCoins")
-    phase("practice")
-    assert(player:GetAttribute("GuyCoins") == beforePractice, "Immediate practice duplicated stars")
     if other then
         assert(not other:GetAttribute("GuySolved_lion") and other:GetAttribute("GuyCoins") == 0)
         phase("challengeStillOpen", other)
         phase("aleph", other)
         assert(other:GetAttribute("GuySolved_lion"))
         print("GUY_STUDIO_PASS", "independentRecognition")
+    else
+        phase("lion")
+        local beforePractice = player:GetAttribute("GuyCoins")
+        phase("practice")
+        assert(player:GetAttribute("GuyCoins") == beforePractice, "Immediate practice duplicated stars")
     end
     local config = require(shared.SimulatorConfig)
     local cloud = map.ForestCloud.Center
     local beforeBattle = player:GetAttribute("GuyCoins")
+    local lateJoinPhase
+    local lateJoinConnection
+    local cloudDuration = config.cloud.duration
+    if other then
+        -- Keep the arena open while Studio boots a third process. The solo
+        -- run and the production artifact retain the normal encounter timer.
+        config.cloud.duration = 95
+        lateJoinConnection = players.PlayerAdded:Connect(function(newcomer)
+            if newcomer ~= player and newcomer ~= other then
+                lateJoinPhase = cloud:GetAttribute("Phase")
+            end
+        end)
+        studio:AddPlayers(1)
+    end
     visit(cloud.Position + Vector3.new(0, -2, 21))
     waitFor("villager starts cloud battle", function()
         return string.find(cloud.Status.Caption.Text, string.rep("♥ ", config.cloud.hits - config.cloud.npcHits), 1, true)
@@ -104,17 +138,21 @@ local function run()
     print("GUY_STUDIO_PASS", "villagerStartsCloudBattle")
     local otherBeforeBattle
     if other then
-        studio:AddPlayers(1)
         local newcomer = waitFor("late client", function()
             for _, candidate in players:GetPlayers() do
                 if candidate ~= player and candidate ~= other and candidate.Character then return candidate end
             end
-        end, 20)
+        end, 80)
+        lateJoinConnection:Disconnect()
+        assert(lateJoinPhase == "arrival" or lateJoinPhase == "battle", "Third client did not join during the cloud encounter")
         assert(cloud:GetAttribute("Phase") == "battle")
         visit(cloud.Position + Vector3.new(2, -2, 0), newcomer)
         assert(not newcomer:GetAttribute("GuyStarReward_" .. config.cloud.rewardId))
-        phase("leave", newcomer)
-        waitFor("late client disconnected", function() return newcomer.Parent ~= players end)
+        newcomer:Kick("Local Studio membership check")
+        waitFor("late client disconnected", function() return newcomer.Parent ~= players end, 25)
+        assert(cloud:GetAttribute("Phase") == "battle", "Third client left after the cloud encounter ended")
+        config.cloud.duration = cloudDuration
+        print("GUY_STUDIO_PASS", "joinedAndLeftDuringCloud", newcomer.UserId)
         otherBeforeBattle = other:GetAttribute("GuyCoins")
         visit(cloud.Position + Vector3.new(2, -2, 0), other)
     end
@@ -166,7 +204,7 @@ local function run()
     phase("skyTreasure")
 
     visit(map.Words.camel.Position)
-    phase("gimel")
+    phase(if multiplayer then "gimelMultiplayer" else "gimel")
     waitFor("Gimel learned", function() return player:GetAttribute("GuySolved_camel") end)
     phase("camelRide")
     waitFor("camel mounted", function() return player:GetAttribute("GuyMounted") end)

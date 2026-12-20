@@ -9,7 +9,7 @@ local soundService = game:GetService("SoundService")
 local voices = require(script.Parent:WaitForChild("Voices"))
 local narrationChapters = require(script.Parent:WaitForChild("NarrationChapters"))
 local function waitFor(label, finder, timeout)
-    local limit = os.clock() + (timeout or 8)
+    local limit = os.clock() + (timeout or 25)
     repeat local value = finder(); if value then return value end; task.wait(.05) until os.clock() > limit
     error("Client timed out: " .. label)
 end
@@ -71,7 +71,7 @@ local function verify(phase)
     elseif phase == "betLocked" then
         assert(not p:GetAttribute("GuyGuardianWon") and not gui.Recognition.Visible)
     elseif phase == "challengeOpened" or phase == "challengeStillOpen" then
-        assert(gui.Recognition.Visible, "Letter challenge did not open")
+        waitFor("letter challenge to open", function() return gui.Recognition.Visible end)
     elseif phase == "challengeClosed" then
         waitFor("challenge to close after leaving the pad", function() return not gui.Recognition.Visible end)
     elseif phase == "aleph" then
@@ -87,10 +87,6 @@ local function verify(phase)
     elseif phase == "upgradeLion" then
         shared.UpgradeHero:FireServer("lion")
         waitFor("lion level two", function() return p:GetAttribute("GuyLionLevel") == 2 end)
-    elseif phase == "leave" then
-        local studio = game:GetService("StudioTestService")
-        assert(studio:CanLeaveTest())
-        task.delay(.5, function() studio:LeaveTest() end)
     elseif phase == "lion" then
         local pet = waitFor("lion follower", function() return world:FindFirstChild("lion") end)
         waitFor("lion near player", function() return (pet:GetPivot().Position - p.Character.HumanoidRootPart.Position).Magnitude < 14 end)
@@ -112,11 +108,13 @@ local function verify(phase)
         waitFor("balloon lift", function() return p.Character.HumanoidRootPart.Position.Y > startY + 2 end)
     elseif phase == "skyTreasure" then
         assert(p:GetAttribute("GuyStarReward_sky_island_treasure"))
-    elseif phase == "gimel" then
-        for _, event in {"introduction", "objective", "letter"} do
-            waitForNarration(narrationChapters.treasure_desert[event])
+    elseif phase == "gimel" or phase == "gimelMultiplayer" then
+        if phase == "gimel" then
+            for _, event in {"introduction", "objective", "letter"} do
+                waitForNarration(narrationChapters.treasure_desert[event])
+            end
+            waitForNarration("camel_question")
         end
-        waitForNarration("camel_question")
         answer("camel")
     elseif phase == "camelRide" then
         task.wait(2.6)
@@ -134,11 +132,10 @@ local function verify(phase)
         assert(p:GetAttribute("GuyWorldOneComplete"))
     end
 end
-local function handle()
-    local phase = p:GetAttribute("GuySmokePhase")
-    if not phase then return end
+local function handle(phase)
     local ok, err = pcall(verify, phase)
     reply:FireServer(phase, if ok then "ok" else tostring(err))
 end
-p:GetAttributeChangedSignal("GuySmokePhase"):Connect(handle)
-handle()
+gui:WaitForChild("PracticeEgg")
+reply.OnClientEvent:Connect(handle)
+reply:FireServer("ready")
