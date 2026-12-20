@@ -550,6 +550,18 @@ gatePrompt.Triggered:Connect(function(player)
     end
 end)
 
+for _, pad in wordParts do
+    pad.Practice.Triggered:Connect(function(player)
+        local session = sessions[player]
+        local root = activeAvatar(player, session)
+        local id = pad.Name
+        if not root or session.challenge or session.finalActive or not Simulator.hasLearned(session.simulator, id)
+            or not padContains(pad, root.Position, 8, 8) then return end
+        local token = Recognition.issue(session, id)
+        cue:FireClient(player, "practice", id, token)
+    end)
+end
+
 local answer = Instance.new("RemoteEvent")
 answer.Name = "RecognitionAnswer"
 answer.OnServerEvent:Connect(function(player, id, choice, token)
@@ -563,12 +575,14 @@ answer.OnServerEvent:Connect(function(player, id, choice, token)
         clearChallenge(player, session)
         return
     end
+    local wasLearned = Simulator.hasLearned(session.simulator, id)
     local result, rewarded = Simulator.answer(session.simulator, id, choice, os.time())
     if result == nil then
         syncChallenge(player, session)
         return
     end
     session.version += 1
+    local revealEgg = result and not session.chest and not session.finalActive
     local discovered = false
     if result then
         discovered = Simulator.discover(session.simulator, id) ~= nil
@@ -584,7 +598,7 @@ answer.OnServerEvent:Connect(function(player, id, choice, token)
                 end
             end
             session.chest = nil
-        else
+        elseif not wasLearned or session.finalActive then
             player:SetAttribute("GuyFoundAnimal", true)
             session.simulator.lastPet = id
             player:SetAttribute("GuyRescuedPet", id)
@@ -614,7 +628,7 @@ answer.OnServerEvent:Connect(function(player, id, choice, token)
         updatePlayer(player, session)
         task.defer(save, player, session)
     end
-    cue:FireClient(player, "answer", result, discovered, rewarded, id, token)
+    cue:FireClient(player, "answer", result, discovered, rewarded, id, token, revealEgg)
 end)
 answer.Parent = shared
 

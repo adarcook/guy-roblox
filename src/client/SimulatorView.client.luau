@@ -22,6 +22,16 @@ local function updateCastleGate()
 end
 player:GetAttributeChangedSignal("GuyWorldOneComplete"):Connect(updateCastleGate)
 updateCastleGate()
+for _, id in Config.heroes do
+    local prompt = landmarks:WaitForChild(id):WaitForChild("Practice")
+    local attribute = "GuySolved_" .. id
+    local function updatePracticePrompt()
+        prompt.Enabled = player:GetAttribute(attribute) == true and not player:GetAttribute("GuyAdventure")
+    end
+    player:GetAttributeChangedSignal(attribute):Connect(updatePracticePrompt)
+    player:GetAttributeChangedSignal("GuyAdventure"):Connect(updatePracticePrompt)
+    updatePracticePrompt()
+end
 
 local root = Instance.new("ScreenGui")
 root.Name = "RunningIslandHUD"
@@ -705,11 +715,43 @@ end
 for _, choice in choices do
     choice.view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() frameChoice(choice) end)
 end
-local celebration
+local eggRevealVersion = 0
+local eggReveal = label("PracticeEgg", UDim2.new(.5, 0, .34, 0), UDim2.fromOffset(160, 160), "583d8f", 74)
+eggReveal.Visible, eggReveal.ZIndex = false, 11
+local eggTextBounds = eggReveal:FindFirstChildOfClass("UITextSizeConstraint")
+local eggHero = Instance.new("ViewportFrame")
+eggHero.Size, eggHero.Position = UDim2.fromScale(.95, .76), UDim2.fromScale(.025, .015)
+eggHero.BackgroundTransparency, eggHero.ZIndex, eggHero.Parent = 1, 12, eggReveal
+local eggScale = Instance.new("UIScale", eggReveal)
+local function revealPracticeEgg(hero, stars)
+    eggRevealVersion += 1
+    local version = eggRevealVersion
+    eggHero.Visible = false
+    eggReveal.Visible, eggReveal.Text = true, "🥚"
+    eggTextBounds.MaxTextSize = 74
+    eggReveal.TextYAlignment = Enum.TextYAlignment.Center
+    eggScale.Scale = .45
+    TweenService:Create(eggScale, TweenInfo.new(.42, Enum.EasingStyle.Back), {Scale = 1}):Play()
+    task.delay(.5, function()
+        if version ~= eggRevealVersion then return end
+        local heroKey = string.upper(string.sub(hero, 1, 1)) .. string.sub(hero, 2)
+        preview(eggHero, hero, player:GetAttribute("Guy" .. heroKey .. "Level") or 1)
+        eggHero.Visible = true
+        eggReveal.TextYAlignment = Enum.TextYAlignment.Bottom
+        eggTextBounds.MaxTextSize = 24
+        eggReveal.Text = if stars > 0 then "⭐ +" .. stars else "✨"
+        rewardCelebration()
+    end)
+    task.delay(1.85, function()
+        if version == eggRevealVersion then eggReveal.Visible = false end
+    end)
+end
+
 local function showChallenge(id, token)
+    eggRevealVersion += 1
+    eggReveal.Visible = false
     if type(token) ~= "number" then return end
     if challenge.Visible and challengeId == id and challengeToken == token then return end
-    if celebration then celebration:Destroy(); celebration = nil end
     challengeId, challengeToken = id, token
     challenge:SetAttribute("ChallengeToken", token)
     resetAnswerButtons()
@@ -757,6 +799,7 @@ updateShower()
 local function updateCloud()
     local phase = forestCloud:GetAttribute("Phase")
     local visible = phase ~= nil and phase ~= "idle"
+    forestCloud.Face.Enabled = visible
     for _, part in forestCloud.Parent:GetChildren() do
         if part:IsA("BasePart") then
             part.LocalTransparencyModifier = if visible and phase ~= "arrival" then 0 else 1
@@ -780,7 +823,7 @@ end
 forestCloud:GetAttributeChangedSignal("Phase"):Connect(updateCloud)
 updateCloud()
 
-cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, answerToken)
+cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, answerToken, revealEgg)
     if not root.Enabled then return end
     if kind == "challengeSync" then
         if detail then
@@ -963,6 +1006,9 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, ans
                 if rewardStar.burst.Parent == rootPart then rewardStar.burst.Parent = rewardStar.part end
             end)
         end
+    elseif kind == "practice" then
+        showChallenge(detail, earned)
+        Audio.play(detail .. "_question", 3)
     elseif kind == "word" then
         announce(byId[detail].letter, 6)
         showChallenge(detail, earned)
@@ -979,18 +1025,7 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, ans
             local chapter = if answeredId == "lion" then "forest" elseif answeredId == "balloon" then "sky_islands" else "treasure_desert"
             narrateStory(chapter, {"hero_rescue"}, {answeredId .. "_success", "reward"}, "rescue-" .. answeredId)
             announce(if eligible then "⭐ +" .. (Config.learningReward + (if earned then Config.wordReward else 0)) else "כל הכבוד! בוא נמשיך לחקור ⭐", 4)
-            local marker = landmarks:FindFirstChild(answeredId)
-            if marker then
-                if celebration then celebration:Destroy() end
-                local item = Art.item(world, answeredId, 1)
-                celebration = item
-                local sparkle = Instance.new("Sparkles")
-                sparkle.SparkleColor = Color3.fromHex("ffe380")
-                local anchor = item:FindFirstChildWhichIsA("BasePart", true)
-                if anchor then sparkle.Parent = anchor else sparkle:Destroy() end
-                item:PivotTo(CFrame.new(marker.Position + Vector3.new(0, .28, 0)))
-                game:GetService("Debris"):AddItem(item, 3)
-            end
+            if revealEgg then revealPracticeEgg(answeredId, if eligible then Config.learningReward + (if earned then Config.wordReward else 0) else 0) end
         else
             Audio.play("retry")
             heading.Text = byId[answeredId].letter .. "  ♡"

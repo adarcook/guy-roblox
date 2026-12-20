@@ -394,7 +394,10 @@ function Island.build(config)
     end
     for id, pos in config.words do
         local x, y, z = pos[1], pos[2], pos[3]
-        plate(words, id, "e9d1ff", x, y, z, 6.5, .48, 6.5).CanCollide = false
+        local pad = plate(words, id, "e9d1ff", x, y, z, 6.5, .48, 6.5)
+        pad.CanCollide = false
+        local practice = prompt(pad, "🥚  לתרגל שוב")
+        practice.Name, practice.MaxActivationDistance = "Practice", 9
         for _, side in {-1, 1} do
             plate(map, "DiscoveryStone", "a986d1", x + side * 3.7, y + .36, z + 1.4, .84, 1.2, .84)
         end
@@ -470,6 +473,7 @@ function Island.build(config)
     caption.TextColor3, caption.TextStrokeTransparency = Color3.fromHex("fff2c7"), .2
     caption.TextScaled, caption.Parent = true, status
     local face = Instance.new("BillboardGui")
+    face.Name = "Face"
     face.Size, face.MaxDistance, face.Parent = UDim2.fromOffset(56, 34), 41, cloud
     face.AlwaysOnTop = true
     local eyes = Instance.new("TextLabel")
