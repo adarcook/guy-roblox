@@ -70,12 +70,27 @@ local function verify(phase)
         waitFor("island GUI", function() return not p:GetAttribute("GuyAdventure") and not letterWorld.Enabled and gui.Enabled end)
     elseif phase == "betLocked" then
         assert(not p:GetAttribute("GuyGuardianWon") and not gui.Recognition.Visible)
-    elseif phase == "challengeOpened" then
+    elseif phase == "challengeOpened" or phase == "challengeStillOpen" then
         assert(gui.Recognition.Visible, "Letter challenge did not open")
     elseif phase == "challengeClosed" then
         waitFor("challenge to close after leaving the pad", function() return not gui.Recognition.Visible end)
     elseif phase == "aleph" then
         answer("lion")
+    elseif phase == "practice" then
+        local prompt = world.Words.lion.Practice
+        assert(prompt.Enabled)
+        prompt:InputHoldBegin()
+        task.wait(.15)
+        prompt:InputHoldEnd()
+        answer("lion")
+        waitFor("egg reveal", function() return gui.PracticeEgg.Visible and gui.PracticeEgg.ViewportFrame.Visible end)
+    elseif phase == "upgradeLion" then
+        shared.UpgradeHero:FireServer("lion")
+        waitFor("lion level two", function() return p:GetAttribute("GuyLionLevel") == 2 end)
+    elseif phase == "leave" then
+        local studio = game:GetService("StudioTestService")
+        assert(studio:CanLeaveTest())
+        task.delay(.5, function() studio:LeaveTest() end)
     elseif phase == "lion" then
         local pet = waitFor("lion follower", function() return world:FindFirstChild("lion") end)
         waitFor("lion near player", function() return (pet:GetPivot().Position - p.Character.HumanoidRootPart.Position).Magnitude < 14 end)
