@@ -386,6 +386,34 @@ end
 assert(battle.won and Simulator.guardianStep(hero, battle, true, 100) == nil)
 print("Passed guardian learning gate, timing, retreat and victory")
 
+-- Optional combat uses shared health, with NPC damage capped below victory.
+local teamBattle = {hits = 0, fighters = {}, npc = {hits = 0}}
+local forest = Config.cloud
+local untrained = Simulator.restore({eggs = 1, lastPet = "lion"})
+for now = 0, 20, 2 do
+    local attacks = Simulator.cooperativeStep(teamBattle, {visitor = untrained}, true, now)
+    assert(attacks == nil and not teamBattle.won)
+end
+assert(teamBattle.hits == forest.npcHits and next(teamBattle.fighters) == nil)
+
+hero.lastPet = "lion"
+local partner = Simulator.restore(hero)
+local team = {player = hero, partner = partner}
+assert(Simulator.cooperativeStep(teamBattle, team, true, 21) == nil)
+assert(#Simulator.cooperativeStep(teamBattle, team, true, 23) == 2)
+assert(teamBattle.hits == forest.hits - 1 and teamBattle.fighters.partner.contributed)
+local attacks = Simulator.cooperativeStep(teamBattle, {player = hero}, true, 25)
+assert(teamBattle.won and #attacks == 1 and attacks[1] == "player")
+assert(teamBattle.fighters.player.contributed and not teamBattle.fighters.partner)
+assert(Simulator.cooperativeStep(teamBattle, team, true, 30) == nil)
+local beforeTeam = Simulator.coins(hero)
+assert(Simulator.reward(hero, forest.rewardId))
+assert(not Simulator.reward(hero, forest.rewardId))
+local restoredTeam = Simulator.restore(Simulator.merge(partner, hero))
+assert(Simulator.coins(restoredTeam) == beforeTeam + Config.starRewards[forest.rewardId].value)
+assert(not Simulator.reward(restoredTeam, forest.rewardId) and not restoredTeam.rewards[Config.rewardIds.guardianVictory])
+print("Passed NPC damage cap, shared lion strikes, retreat and one-time team stars across saves")
+
 -- Lion upgrades: locked until Aleph, server-side costs, speed, save and merges.
 local upgrades = Simulator.restore(nil)
 assert(Simulator.upgradeLion(upgrades) == nil)

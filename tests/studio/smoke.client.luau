@@ -56,7 +56,19 @@ local function answerFinal(id)
     shared.RecognitionAnswer:FireServer(id, id, token)
 end
 local function verify(phase)
-    if phase == "betLocked" then
+    if phase == "islandSpawn" then
+        local letterWorld = p.PlayerGui:WaitForChild("LetterWorld")
+        assert(p:GetAttribute("GuyAdventure") == false and gui.Enabled and not letterWorld.Enabled)
+    elseif phase == "adventureGate" then
+        local letterWorld = p.PlayerGui.LetterWorld
+        local prompt = world.Scenery.AdventureGate.ProximityPrompt
+        prompt:InputHoldBegin()
+        task.wait(prompt.HoldDuration + .15)
+        prompt:InputHoldEnd()
+        waitFor("adventure GUI", function() return p:GetAttribute("GuyAdventure") and letterWorld.Enabled and not gui.Enabled end)
+        assert(shared.Adventure:InvokeServer(0, "island"))
+        waitFor("island GUI", function() return not p:GetAttribute("GuyAdventure") and not letterWorld.Enabled and gui.Enabled end)
+    elseif phase == "betLocked" then
         assert(not p:GetAttribute("GuyGuardianWon") and not gui.Recognition.Visible)
     elseif phase == "challengeOpened" then
         assert(gui.Recognition.Visible, "Letter challenge did not open")
@@ -67,6 +79,10 @@ local function verify(phase)
     elseif phase == "lion" then
         local pet = waitFor("lion follower", function() return world:FindFirstChild("lion") end)
         waitFor("lion near player", function() return (pet:GetPivot().Position - p.Character.HumanoidRootPart.Position).Magnitude < 14 end)
+    elseif phase == "cloudVictory" then
+        assert(not p:GetAttribute("GuyGuardianWon"))
+        assert(not gui.Recognition.Visible)
+        assert(world.ForestCloud.Center.Status.Caption.Text == "ניצחון! ✨")
     elseif phase == "battle" then
         assert(not p:GetAttribute("GuyGuardianWon"))
         assert(world:FindFirstChild("Guardian"))

@@ -454,6 +454,29 @@ function Island.build(config)
     local gate = castle:FindFirstChild("Gate")
     if gate then gate:SetAttribute("RewardGate", config.rewardIds.worldOne) end
 
+    local clouds = group(island, "ForestCloud")
+    local cloudCenter = offset + Vector(table.unpack(config.cloud.position))
+    local cloud = part(clouds, "Center", "9e8be3", cloudCenter, Vector(6, 4.2, 4.8), false, Enum.PartType.Ball)
+    for _, side in {-1, 1} do
+        part(clouds, "Puff", "b0a0ec", cloudCenter + Vector(side * 2.5, -.5, 0), Vector(3.4, 3.1, 3.8), false, Enum.PartType.Ball)
+    end
+    local status = Instance.new("BillboardGui")
+    status.Name, status.Size = "Status", UDim2.fromOffset(155, 55)
+    status.StudsOffsetWorldSpace, status.MaxDistance = Vector(0, 3.3, 0), 41
+    status.AlwaysOnTop, status.Parent = true, cloud
+    local caption = Instance.new("TextLabel")
+    caption.Name, caption.Size = "Caption", UDim2.fromScale(1, 1)
+    caption.BackgroundTransparency, caption.Font = 1, Enum.Font.GothamBold
+    caption.TextColor3, caption.TextStrokeTransparency = Color3.fromHex("fff2c7"), .2
+    caption.TextScaled, caption.Parent = true, status
+    local face = Instance.new("BillboardGui")
+    face.Size, face.MaxDistance, face.Parent = UDim2.fromOffset(56, 34), 41, cloud
+    face.AlwaysOnTop = true
+    local eyes = Instance.new("TextLabel")
+    eyes.Size, eyes.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+    eyes.Text, eyes.TextScaled, eyes.Font = "• ᴗ •", true, Enum.Font.GothamBold
+    eyes.TextColor3, eyes.Parent = Color3.fromHex("332452"), face
+
     local nest = plate(map, "Nest", "a876a0", 43, .45, 16, 12, .9, 11)
     for i, color in {"ffdf8f", "b79aff", "82e4d8"} do
         part(map, "Egg", color, point(43 + (i - 2) * 2.8, 2.75, 16 + i % 2),

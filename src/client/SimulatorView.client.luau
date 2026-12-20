@@ -339,6 +339,8 @@ end
 player:GetAttributeChangedSignal("GuyGuardianWon"):Connect(guardianVisibility)
 guardianVisibility()
 local attackUntil = 0
+local attackTarget = guardian
+local forestCloud = world:WaitForChild("ForestCloud"):WaitForChild("Center")
 local guardianHome = guardian.Position
 local lastWord, follower, followPose
 local followerGroundParams = RaycastParams.new()
@@ -762,7 +764,7 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, ans
     elseif kind == "guardianBattle" then
         challenge.Visible = false
         health.Text = string.rep("♥ ", Config.guardian.hits - earned)
-        attackUntil = os.clock() + 1.1
+        attackTarget, attackUntil = guardian, os.clock() + 1.1
         announce(if detail == "won" then "🏆 ✨" else "🦁  ⚔️  " .. health.Text, 2)
         guide.Enabled = false
         if detail ~= "start" then
@@ -780,6 +782,16 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, ans
         if detail == "won" then
             narrateStory("forest", {"guardian_win", "transition"}, {"reward", "balloon_intro"}, "forest-transition")
         end
+    elseif kind == "cloudGuide" then
+        if not challenge.Visible then
+            announce(if detail then "נבחר את האריה כדי לעזור לעומר! 🦁" else "אפשר לחזור עם האריה אחרי שנלמד את א׳!", 3)
+        end
+    elseif kind == "cloudStrike" then
+        attackTarget, attackUntil = forestCloud, os.clock() + 1.1
+        if os.clock() >= speechUntil then Audio.feedback(false) end
+    elseif kind == "cloudVictory" then
+        announce("ניצחנו יחד! ✨", 3)
+        rewardCelebration()
     elseif kind == "heroUpgrade" or kind == "lionUpgrade" then
         local hero = if kind == "heroUpgrade" then detail else "lion"
         local level = if kind == "heroUpgrade" then earned else detail
@@ -829,7 +841,7 @@ cue.OnClientEvent:Connect(function(kind, detail, earned, eligible, answerId, ans
         announce("+" .. Config.coinReward .. " ⭐", 1.5)
         if os.clock() >= speechUntil then Audio.feedback(true) end
     elseif kind == "starReward" then
-        local rewardName = if detail == Config.rewardIds.secretStar then "כוכב סודי!" elseif detail == Config.rewardIds.skyTreasure then "אוצר השמיים!" elseif detail == Config.rewardIds.forestChest or detail == Config.rewardIds.desertChest then "פתחנו את האוצר!" elseif detail == Config.rewardIds.desertTreasure then "אוצר המדבר!" elseif detail == Config.rewardIds.worldOne then "הצלחת להכיר שלוש אותיות!" else "ניצחון על השומר!"
+        local rewardName = if detail == Config.rewardIds.secretStar then "כוכב סודי!" elseif detail == Config.rewardIds.skyTreasure then "אוצר השמיים!" elseif detail == Config.rewardIds.forestChest or detail == Config.rewardIds.desertChest then "פתחנו את האוצר!" elseif detail == Config.rewardIds.desertTreasure then "אוצר המדבר!" elseif detail == Config.rewardIds.worldOne then "הצלחת להכיר שלוש אותיות!" elseif detail == Config.cloud.rewardId then "ניצחנו יחד!" else "ניצחון על השומר!"
         for _, spec in Config.chests do
             if detail == spec.rewardId then
                 local lid = chestFolder:FindFirstChild(spec.id .. "_Lid")
@@ -1022,8 +1034,8 @@ RunService.RenderStepped:Connect(function(dt)
         target = torso.CFrame * CFrame.new(3.1, -2.4 + .32 * math.sin(os.clock() * 6), 3)
             * CFrame.Angles(0, math.pi, 0)
         if now < attackUntil then
-            local attackPosition = guardian.Position + Vector3.new(0, -2, 3)
-            target = CFrame.lookAt(attackPosition, guardian.Position) * CFrame.Angles(0, math.pi, 0)
+            local attackPosition = attackTarget.Position + Vector3.new(0, -2, 3)
+            target = CFrame.lookAt(attackPosition, attackTarget.Position) * CFrame.Angles(0, math.pi, 0)
         end
     end
     followPose = if followPose then followPose:Lerp(target, 1 - math.exp(-dt * 9)) else target

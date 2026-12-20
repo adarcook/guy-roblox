@@ -7,6 +7,7 @@ local Simulator = require(shared:WaitForChild("Simulator"))
 local Recognition = require(shared:WaitForChild("Recognition"))
 local Config = require(shared:WaitForChild("SimulatorConfig"))
 local Island = require(script.Parent:WaitForChild("RunningIsland"))
+local Village = require(script.Parent:WaitForChild("Village"))
 
 Players.CharacterAutoLoads = false
 Players.RespawnTime = 2.5
@@ -21,6 +22,9 @@ local castleGate = island.Scenery:WaitForChild("Castle"):WaitForChild("Gate")
 local firstPickup = Config.coins[1]
 local islandOrigin = island.Coins:FindFirstChild("1").Position
     - Vector3.new(firstPickup[1], 2.25, firstPickup[2])
+local cloud = island.ForestCloud.Center
+Village.registerCollisionGroups()
+local village = Village.start(island, islandOrigin, cloud.Position)
 local store = if game.GameId ~= 0 and not RunService:IsStudio()
     then game:GetService("DataStoreService"):GetDataStore("GuyCollection_v1") else nil
 local sessions = {}
@@ -116,6 +120,7 @@ local function join(player)
     end
     player.RespawnLocation = spawn
     player.CharacterAdded:Connect(function(character)
+        Village.trackCharacter(character)
         if session.mountSeat then session.mountSeat:Destroy(); session.mountSeat = nil end
         player:SetAttribute("GuyMounted", false)
         local root = character:WaitForChild("HumanoidRootPart")
@@ -180,6 +185,77 @@ local function grantStarReward(player, session, id)
     cue:FireClient(player, "starReward", id, Config.starRewards[id].value)
     return true
 end
+
+local function newCloudBattle()
+    return {hits = 0, fighters = {}, npc = {hits = 0}}
+end
+
+local cloudBattle, cloudResetAt = newCloudBattle(), 0
+local cloudCaption = cloud.Status.Caption
+local cloudName = "הענן השובב"
+local function updateCloudLabel()
+    cloudCaption.Text = if cloudBattle.won then "ניצחון! ✨" else cloudName .. "\n" .. string.rep("♥ ", Config.cloud.hits - cloudBattle.hits)
+end
+updateCloudLabel()
+
+task.spawn(function()
+    local fighters = {}
+    while task.wait(.2) do
+        local now = os.clock()
+        if now < cloudResetAt then continue end
+        local watched = false
+        for player, session in sessions do
+            local root = activeAvatar(player, session)
+            if not root then continue end
+            local distance = (root.Position - cloud.Position).Magnitude
+            if distance <= Config.cloud.watchRadius then
+                watched = true
+                if distance <= Config.cloud.radius and not session.challenge and not session.finalActive then
+                    local state = session.simulator
+                    if Simulator.hasLion(state) and state.lastPet == "lion" then
+                        fighters[player] = state
+                    elseif now >= (session.cloudHintAt or 0) then
+                        session.cloudHintAt = now + 8
+                        cue:FireClient(player, "cloudGuide", Simulator.hasLion(state))
+                    end
+                end
+            end
+        end
+        village.assisting = watched
+        if not watched or cloudBattle.won then
+            if cloudBattle.hits > 0 or next(cloudBattle.fighters) or cloudBattle.npc.nextHit then
+                cloudBattle = newCloudBattle()
+                updateCloudLabel()
+            end
+        end
+        if watched then
+            local helper = village.helper
+            local npcReady = helper ~= nil and (helper.Position - village.assistPosition).Magnitude < 5
+            local attacks, npcStruck = Simulator.cooperativeStep(cloudBattle, fighters, npcReady, now)
+            if npcStruck then village.cheer:Play() end
+            if attacks or npcStruck then
+                updateCloudLabel()
+                cloud.Color = Color3.fromHex(if cloudBattle.won then "ffe494" else "ddd1ff")
+                task.delay(.25, function() cloud.Color = Color3.fromHex("9e8be3") end)
+            end
+            if attacks then
+                for _, player in attacks do cue:FireClient(player, "cloudStrike") end
+            end
+            if cloudBattle.won then
+                village.assisting = false
+                cloudResetAt = now + Config.cloud.reset
+                for player, fighter in cloudBattle.fighters do
+                    if fighter.contributed and fighters[player] then
+                        if not grantStarReward(player, sessions[player], Config.cloud.rewardId) then
+                            cue:FireClient(player, "cloudVictory")
+                        end
+                    end
+                end
+            end
+        end
+        table.clear(fighters)
+    end
+end)
 
 task.spawn(function()
     while task.wait(.12) do

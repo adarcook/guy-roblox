@@ -18,11 +18,13 @@ return {
         {pet = "camel", cost = 22, boost = 4},
     },
     guardian = {offset = 16, radius = 13, interval = 1.6, hits = 4},
+    cloud = {position = {-111, 6, -50}, radius = 13, watchRadius = 34, hits = 5, npcHits = 2, reset = 14, rewardId = "forest_team_victory"},
     secretStar = {position = {-178, -3}, radius = 8},
     rewardIds = {secretStar = "secret_giant_star", guardianVictory = "guardian_first_victory", skyTreasure = "sky_island_treasure", forestChest = "forest_chest_reward", desertChest = "desert_chest_reward", desertTreasure = "desert_oasis_treasure", worldOne = "world_one_completion"},
     starRewards = {
         secret_giant_star = {value = 20},
         guardian_first_victory = {value = 10},
+        forest_team_victory = {value = 8},
         sky_island_treasure = {value = 12},
         forest_chest_reward = {value = 10},
         desert_chest_reward = {value = 10},

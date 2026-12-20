@@ -1,0 +1,155 @@
+local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
+
+local Village = {}
+local actorGroup, villagerGroup = "GuyCharacters", "GuyVillagers"
+local routes = {
+    {name = "Noa", label = "נועה", shirt = "7551ad", ground = .22, stops = {{-14, 30}, {-14, 17}, {-8, 10}}},
+    {name = "Eitan", label = "איתן", shirt = "d2773d", ground = .22, stops = {{10, 33}, {16, 20}, {15, 11}}},
+    {name = "Yael", label = "יעל", shirt = "328d8d", ground = .16, stops = {{-49, 13}, {-51, -1}, {-57, -21}}},
+    {name = "Omer", label = "עומר", shirt = "536cc3", ground = 3.12, stops = {{-112, -32}, {-119, -48}, {-110, -55}}, helper = true},
+}
+
+-- Roblox's default R15 motion clips, played by the server-owned NPC Animator.
+local clips = {
+    walk = {913402848, Enum.AnimationPriority.Movement, true},
+    run = {913376220, Enum.AnimationPriority.Movement, true},
+    jump = {507765000, Enum.AnimationPriority.Action},
+    wave = {507770239, Enum.AnimationPriority.Action},
+    cheer = {507770677, Enum.AnimationPriority.Action},
+}
+
+function Village.registerCollisionGroups()
+    PhysicsService:RegisterCollisionGroup(actorGroup)
+    PhysicsService:RegisterCollisionGroup(villagerGroup)
+    PhysicsService:CollisionGroupSetCollidable(actorGroup, villagerGroup, false)
+    PhysicsService:CollisionGroupSetCollidable(villagerGroup, villagerGroup, false)
+end
+
+function Village.trackCharacter(character)
+    local function assign(part)
+        if part:IsA("BasePart") then part.CollisionGroup = actorGroup end
+    end
+    character.DescendantAdded:Connect(assign)
+    for _, part in character:GetDescendants() do assign(part) end
+end
+
+local function starMarker(head)
+    local gui = Instance.new("BillboardGui")
+    gui.Name, gui.Size = "PracticeStar", UDim2.fromOffset(34, 34)
+    gui.StudsOffset, gui.MaxDistance, gui.Enabled = Vector3.new(0, 3, 0), 36, false
+    gui.Parent = head
+    local star = Instance.new("TextLabel")
+    star.Size, star.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+    star.Text, star.TextScaled, star.Font = "★", true, Enum.Font.GothamBold
+    star.TextColor3, star.TextStrokeTransparency = Color3.fromHex("ffe17c"), .35
+    star.Parent = gui
+    return gui
+end
+
+local function patrol(model, folder, origin, spec, village)
+    local root, humanoid = model.HumanoidRootPart, model.Humanoid
+    local stops = {}
+    for i, stop in spec.stops do stops[i] = origin + Vector3.new(stop[1], spec.ground, stop[2]) end
+    model.Name, humanoid.DisplayName = spec.name, spec.label .. " · דמות משחק"
+    humanoid.NameDisplayDistance, humanoid.HealthDisplayType = 30, Enum.HumanoidHealthDisplayType.AlwaysOff
+    humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject
+    local colors = model:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
+    colors.HeadColor3 = Color3.fromHex("d9a47d")
+    colors.LeftArmColor3, colors.RightArmColor3 = colors.HeadColor3, colors.HeadColor3
+    colors.TorsoColor3 = Color3.fromHex(spec.shirt)
+    colors.LeftLegColor3, colors.RightLegColor3 = Color3.fromHex("334763"), Color3.fromHex("334763")
+    colors.Parent = model
+    for _, part in model:GetDescendants() do
+        if part:IsA("BasePart") then
+            part.CollisionGroup, part.CanTouch = villagerGroup, false
+        end
+    end
+    local start = stops[1] + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+    model:PivotTo(CFrame.new(start))
+    model.Parent = folder
+    root:SetNetworkOwner(nil)
+
+    local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
+    local tracks = {}
+    for key, clip in clips do
+        local asset = Instance.new("Animation")
+        asset.AnimationId, asset.Parent = "rbxassetid://" .. clip[1], model
+        local track = animator:LoadAnimation(asset)
+        track.Priority, track.Looped = clip[2], clip[3] == true
+        tracks[key] = track
+    end
+    local stride
+    humanoid.Running:Connect(function(speed)
+        local nextStride = if speed >= 11 then tracks.run elseif speed > 1 then tracks.walk else nil
+        if stride == nextStride then return end
+        if stride then stride:Stop(.15) end
+        stride = nextStride
+        if stride then stride:Play(.15) end
+    end)
+    local marker = starMarker(model.Head)
+    if spec.helper then village.helper, village.cheer = root, tracks.cheer end
+
+    local index, laps, waitUntil, greetAt = 1, 0, 0, 0
+    local target, reached, moveAt
+    while model.Parent do
+        task.wait(.35)
+        local now = os.clock()
+        local helping = spec.helper and village.assisting
+        local nextTarget = if helping then village.assistPosition else stops[index]
+        if target ~= nextTarget then
+            marker.Enabled = false
+            target, reached, moveAt = nextTarget, false, now
+            humanoid.WalkSpeed = if helping or index == 3 then 14 else 8
+            if not helping and index == 2 and laps % 2 == 1 then
+                humanoid.Jump = true
+                tracks.jump:Play()
+            end
+            humanoid:MoveTo(target)
+        elseif not reached then
+            local delta = root.Position - target
+            if Vector3.new(delta.X, 0, delta.Z).Magnitude < 2.5 and math.abs(delta.Y) < 5 then
+                reached, waitUntil = true, now + 1.8
+                if not helping and index == 3 then
+                    marker.Enabled = true
+                    tracks.cheer:Play()
+                end
+            elseif now - moveAt > 7 then
+                -- Recover a villager from scenery or a fall without affecting the player.
+                model:PivotTo(CFrame.new(start))
+                target = nil
+                if not helping then index = 1 end
+            end
+        elseif not helping and now >= waitUntil then
+            index = index % #stops + 1
+            if index == 1 then laps += 1 end
+        end
+        if reached and not helping and now >= greetAt then
+            for _, player in Players:GetPlayers() do
+                local avatar = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                if avatar and player:GetAttribute("GuyAdventure") == false and (avatar.Position - root.Position).Magnitude <= 9 then
+                    tracks.wave:Play()
+                    greetAt = now + 12
+                    break
+                end
+            end
+        end
+    end
+end
+
+function Village.start(island, origin, cloudPosition)
+    local village = {assistPosition = cloudPosition + Vector3.new(4, -2.9, -4)}
+    local folder = Instance.new("Folder")
+    folder.Name, folder.Parent = "Villagers", island
+    task.spawn(function()
+        local description = Instance.new("HumanoidDescription")
+        local ok, template = pcall(Players.CreateHumanoidModelFromDescriptionAsync, Players, description, Enum.HumanoidRigType.R15)
+        description:Destroy()
+        if not ok then warn("Unable to create Guy villagers", template); return end
+        for _, spec in routes do task.spawn(patrol, template:Clone(), folder, origin, spec, village) end
+        template:Destroy()
+    end)
+    return village
+end
+
+return Village

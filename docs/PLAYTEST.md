@@ -1,5 +1,15 @@
 # Guy Playtest
 
+## World 1 village and forest encounter — 20 December 2026
+
+The running-island HUD is the starting interface. `LetterWorld` opens through the purple adventure gate and closes when returning to the island. The Studio smoke test checks both interfaces through a round trip and then continues through the World 1 route.
+
+Four named game characters patrol short routes, greet nearby players and celebrate at practice-star stops. Their practice stars have no effect on player balances. Omer can start an optional fight with the forest cloud. Bring the selected lion after learning Aleph to join in. The NPC can land two hits, and nearby players who land a hit and stay until victory each earn eight stars once. The original guardian still unlocks Bet.
+
+Local verification covered 20 Studio smoke phases through castle completion. On the iPad Air 5th Generation simulator in landscape, a wrong answer stayed retryable, the correct answer earned eight stars, and the cloud and guardian awards brought the balance to 26. Buying the lion upgrade moved it to level two and left six stars. A short PC render sample with and without the villagers visible measured a median near 19 ms in each case. Physical tablet frame pacing, touch feel and audible Hebrew narration remain open. The Studio audio checks verified playback progress for the desert introduction, objective, letter and camel question.
+
+The Creator Dashboard listed version 37 as the live release before this change. Its 16 gameplay scripts matched `0aa0b10`. For rollback, open version 37 as a local copy from Studio's Version History and republish it to the same private place if no player has earned the forest reward. If the reward has been earned, ship a corrective build that disables the encounter while retaining `forest_team_victory` in the reward configuration. Version 37 cannot preserve that reward when saving player progress. [Place version history](https://create.roblox.com/dashboard/creations/experiences/10788254967/places/118015300151543/version-history) · [Roblox rollback instructions](https://create.roblox.com/docs/projects/version-history)
+
 ## World 1 — The Three Lost Heroes, v0.1 candidate — 16 December 2026
 
 Work continues on the existing local branch `codex/hero-evolution-stars` after checkpoint `99b8e7e`. This is a local review candidate, not ready for Guy's acceptance playtest. No place was published during this work and nothing was merged to `main`.

@@ -215,7 +215,19 @@ function Simulator.nextHero(state, current)
     return nil
 end
 
--- Encounter state is session-local; time and proximity are supplied by the server.
+-- One attack clock per fighter. Both encounters use the same timed strike rule.
+local function advanceBattle(battle, fighter, now, interval, totalHits)
+    if not fighter.nextHit then
+        fighter.nextHit = now + interval
+        return "start"
+    end
+    if now < fighter.nextHit then return nil end
+    fighter.nextHit = now + interval
+    battle.hits += 1
+    battle.won = battle.hits >= totalHits
+    return if battle.won then "won" else "hit"
+end
+
 function Simulator.guardianStep(state, battle, nearby, now)
     if battle.won then return nil end
     if not nearby then
@@ -223,16 +235,41 @@ function Simulator.guardianStep(state, battle, nearby, now)
         return nil
     end
     if not Simulator.hasLion(state) then return "locked" end
-    if not battle.nextHit then
-        battle.nextHit = now + Simulator.guardianInterval(state)
-        battle.hits = 0
-        return "start", 0
+    battle.hits = battle.hits or 0
+    local event = advanceBattle(battle, battle, now, Simulator.guardianInterval(state), Config.guardian.hits)
+    if event then return event, battle.hits end
+    return nil
+end
+
+-- The optional encounter shares health across the NPC and all nearby lions.
+-- Only fighters who struck and stayed in the arena are eligible for a reward.
+function Simulator.cooperativeStep(battle, nearbyFighters, npcReady, now)
+    if battle.won then return nil end
+    local spec = Config.cloud
+    local fighters = battle.fighters
+    for id in fighters do
+        local state = nearbyFighters[id]
+        if not state or not Simulator.hasLion(state) or state.lastPet ~= "lion" then fighters[id] = nil end
     end
-    if now < battle.nextHit then return nil end
-    battle.hits += 1
-    battle.nextHit = now + Simulator.guardianInterval(state)
-    battle.won = battle.hits >= Config.guardian.hits
-    return if battle.won then "won" else "hit", battle.hits
+    local npcStruck = false
+    if npcReady and battle.npc.hits < spec.npcHits and battle.hits < spec.hits - 1 then
+        npcStruck = advanceBattle(battle, battle.npc, now, Config.guardian.interval, spec.hits) == "hit"
+        if npcStruck then battle.npc.hits += 1 end
+    end
+    local attacks
+    for id, state in nearbyFighters do
+        if not Simulator.hasLion(state) or state.lastPet ~= "lion" then continue end
+        local fighter = fighters[id] or {}
+        fighters[id] = fighter
+        local event = advanceBattle(battle, fighter, now, Simulator.guardianInterval(state), spec.hits)
+        if event == "hit" or event == "won" then
+            fighter.contributed = true
+            attacks = attacks or {}
+            table.insert(attacks, id)
+            if battle.won then break end
+        end
+    end
+    return attacks, npcStruck
 end
 
 -- Only learning Aleph grants access. Server checks each purchase and deducts
