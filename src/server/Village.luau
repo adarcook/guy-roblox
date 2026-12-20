@@ -4,10 +4,14 @@ local PhysicsService = game:GetService("PhysicsService")
 local Village = {}
 local actorGroup, villagerGroup = "GuyCharacters", "GuyVillagers"
 local routes = {
-    {name = "Noa", label = "נועה", shirt = "7551ad", ground = .22, stops = {{-14, 30}, {-14, 17}, {-8, 10}}},
-    {name = "Eitan", label = "איתן", shirt = "d2773d", ground = .22, stops = {{10, 33}, {16, 20}, {15, 11}}},
-    {name = "Yael", label = "יעל", shirt = "328d8d", ground = .16, stops = {{-49, 13}, {-51, -1}, {-57, -21}}},
-    {name = "Omer", label = "עומר", shirt = "536cc3", ground = 3.12, stops = {{-112, -32}, {-119, -48}, {-110, -55}}, helper = true},
+    {name = "Noa", label = "נועה", shirt = "7551ad", skin = "bd8966", ground = .22,
+        stops = {{-14, 30}, {-14, 17}, {-8, 10}}, hair = "727320877", hat = "1678340845", jacket = 8516612751, pants = 398634487},
+    {name = "Eitan", label = "איתן", shirt = "d2773d", skin = "e5b588", ground = .22,
+        stops = {{10, 33}, {16, 20}, {15, 11}}, hair = "62692030", face = 7074764, jacket = 6984765766, pants = 382538503},
+    {name = "Yael", label = "יעל", shirt = "328d8d", skin = "d6a17c", ground = .16,
+        stops = {{-49, 13}, {-51, -1}, {-57, -21}}, hat = "228449997", jacket = 8516609675, pants = 382537950},
+    {name = "Omer", label = "עומר", shirt = "536cc3", skin = "a77456", ground = 3.12, helper = true,
+        stops = {{-112, -32}, {-119, -48}, {-110, -55}}, hat = "273377471", face = 86487700, jacket = 6984767443, pants = 398633812},
 }
 
 -- Roblox's default R15 motion clips, played by the server-owned NPC Animator.
@@ -54,12 +58,6 @@ local function patrol(model, folder, origin, spec, village)
     model.Name, humanoid.DisplayName = spec.name, spec.label .. " · דמות משחק"
     humanoid.NameDisplayDistance, humanoid.HealthDisplayType = 30, Enum.HumanoidHealthDisplayType.AlwaysOff
     humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject
-    local colors = model:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
-    colors.HeadColor3 = Color3.fromHex("d9a47d")
-    colors.LeftArmColor3, colors.RightArmColor3 = colors.HeadColor3, colors.HeadColor3
-    colors.TorsoColor3 = Color3.fromHex(spec.shirt)
-    colors.LeftLegColor3, colors.RightLegColor3 = Color3.fromHex("334763"), Color3.fromHex("334763")
-    colors.Parent = model
     for _, part in model:GetDescendants() do
         if part:IsA("BasePart") then
             part.CollisionGroup, part.CanTouch = villagerGroup, false
@@ -137,18 +135,41 @@ local function patrol(model, folder, origin, spec, village)
     end
 end
 
+local function createAvatar(spec)
+    local description = Instance.new("HumanoidDescription")
+    local skin = Color3.fromHex(spec.skin)
+    description.HeadColor, description.LeftArmColor, description.RightArmColor = skin, skin, skin
+    description.TorsoColor = Color3.fromHex(spec.shirt)
+    description.LeftLegColor, description.RightLegColor = Color3.fromHex("334763"), Color3.fromHex("334763")
+    -- Roblox catalog clothing and accessories, assembled without using player outfits.
+    description.HairAccessory, description.HatAccessory = spec.hair or "", spec.hat or ""
+    description.Face, description.Pants = spec.face or 0, spec.pants
+    description:SetAccessories({{
+        AssetId = spec.jacket, AccessoryType = Enum.AccessoryType.Jacket, Order = 1,
+    }}, false)
+    local ok, model = pcall(Players.CreateHumanoidModelFromDescriptionAsync, Players, description, Enum.HumanoidRigType.R15)
+    if not ok then
+        warn("Unable to dress Guy villager", spec.name, model)
+        description.HairAccessory, description.HatAccessory, description.Pants, description.Face = "", "", 0, 0
+        description:SetAccessories({}, true)
+        ok, model = pcall(Players.CreateHumanoidModelFromDescriptionAsync, Players, description, Enum.HumanoidRigType.R15)
+    end
+    description:Destroy()
+    if ok then return model end
+    warn("Unable to create Guy villager", spec.name, model)
+    return nil
+end
+
 function Village.start(island, origin, cloudPosition)
     local village = {assistPosition = cloudPosition + Vector3.new(4, -2.9, -4)}
     local folder = Instance.new("Folder")
     folder.Name, folder.Parent = "Villagers", island
-    task.spawn(function()
-        local description = Instance.new("HumanoidDescription")
-        local ok, template = pcall(Players.CreateHumanoidModelFromDescriptionAsync, Players, description, Enum.HumanoidRigType.R15)
-        description:Destroy()
-        if not ok then warn("Unable to create Guy villagers", template); return end
-        for _, spec in routes do task.spawn(patrol, template:Clone(), folder, origin, spec, village) end
-        template:Destroy()
-    end)
+    for _, spec in routes do
+        task.spawn(function()
+            local model = createAvatar(spec)
+            if model then patrol(model, folder, origin, spec, village) end
+        end)
+    end
     return village
 end
 
